@@ -3270,15 +3270,10 @@ byte ag_text_exl(CANVAS * _b, int maxwidth, int x, int y, const char * ss, color
             fwidth = ag_tabwidth(cx - x, isbig);
           }
           else {
-            int krn = 0;
-            
-            if (isfreetype) {
-              krn = aft_kern(off, pc, isbig);
-            }
-            
+            int krn = aft_kern(off, pc, isbig);
             fwidth = ag_fontwidth(off, isbig) + krn;
             
-            if (isfreetype && aft_isrtl(off, 0)) {
+            if (aft_isrtl(off, 0)) {
               const char * rtl_line_string  = line_string;
               const char * rtl_last_string  = line_string;
               int rtl_last_off              = off;
