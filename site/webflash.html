@@ -471,6 +471,38 @@
         setConnState('busy', 'Opening USB endpoints...');
         const connection = await device.connect();
         log(`[webusb] Endpoints claimed (IN=#${connection.inEndpoint.endpointNumber} ${connection.inEndpoint.packetSize}B, OUT=#${connection.outEndpoint.endpointNumber} ${connection.outEndpoint.packetSize}B).`);
+
+        /* Instrument first 10 raw USB packets during handshake for exact diagnostics */
+        const raw = device.raw;
+        const origOut = raw.transferOut.bind(raw);
+        const origIn  = raw.transferIn.bind(raw);
+        let traceOut = 0, traceIn = 0;
+        const cmdTag = (dv) => {
+          if (!dv || dv.byteLength < 4) return '';
+          let s = '';
+          for (let i = 0; i < 4; i++) {
+            const c = dv.getUint8(i);
+            s += (c >= 32 && c < 127) ? String.fromCharCode(c) : '.';
+          }
+          return s;
+        };
+        raw.transferOut = async (ep, data) => {
+          const n = ++traceOut;
+          const bytes = data ? (data.byteLength ?? data.length ?? 0) : 0;
+          if (n <= 8) log(`[usb -> #${n}] ep${ep} ${bytes}B ${bytes === 24 ? cmdTag(new DataView(data.buffer, data.byteOffset, 4)) : ''}`);
+          const res = await origOut(ep, data);
+          if (n <= 8) log(`[usb -> #${n}] status=${res.status} written=${res.bytesWritten}`);
+          return res;
+        };
+        raw.transferIn = async (ep, len) => {
+          const n = ++traceIn;
+          if (n <= 8) log(`[usb <- #${n}] waiting ep${ep} (${len}B)...`);
+          const res = await origIn(ep, len);
+          const got = res.data ? res.data.byteLength : 0;
+          if (n <= 8) log(`[usb <- #${n}] status=${res.status} got=${got}B ${got >= 4 ? cmdTag(res.data) : ''}`);
+          return res;
+        };
+
         log('[webusb] Starting ADB CNXN/RSA handshake...');
         setConnState('busy', 'Authenticating — check unlocked phone screen for USB Debugging prompt...');
         const hintTimer = setTimeout(() => {
