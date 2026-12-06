@@ -23,7 +23,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "../libs/png/png.h"
+#include <png.h>
 #include "../src/libs/ani_json.h"
 #include "../src/aroma.h"
 
