@@ -1046,7 +1046,7 @@ int aroma_start_install(
     };
     int sp;
     for (sp = 0; sp < 5; sp++) {
-      ai_phase = sp;
+      ai_phase_idx = sp;
       ai_progress_pos = (float)(sp + 1) * 0.2f;
       snprintf(ai_progress_text, sizeof(ai_progress_text), "%s", sim_phases[sp]);
       snprintf(ai_progress_info, sizeof(ai_progress_info), "WebAssembly Dry-Run  •  %d%%", (sp + 1) * 20);
