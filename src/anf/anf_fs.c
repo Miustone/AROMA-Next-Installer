@@ -476,27 +476,255 @@ static void afm_utf8_pop_char(char * buf) {
   buf[pos] = '\0';
 }
 
-/* Full touch QWERTY + symbol keyboard dialog (shared by ANF and Edify inputbox()).
- * Optional desc renders a wrapped subtitle above the input field; max_len caps characters (<= 511).
- * Returns 1 if user pressed OK (out_buf updated), 0 if Cancelled / Back. */
+/* Modern Gboard-style Material You Touch Keyboard (shared by ANF, Edify inputbox() & ani-wizard.json).
+ * Features:
+ *   - Bottom-docked Material You keyboard deck + floating Material 3 input card with accent caret
+ *   - Dedicated number row, staggered QWERTY rows, 1-shot Shift + Caps Lock, 2 symbol pages, toolbar chips
+ *   - Zero per-keystroke window rebuilds (direct partial canvas updates + floating key preview popup)
+ *   - Responsive Portrait & Landscape sizing across all 5 procedural themes (AMOLED/Dark/Light/HC/Nord)
+ * Returns 1 if user confirmed (out_buf updated), 0 if cancelled / Back. */
+
+typedef struct {
+  int x, y, w, h;
+  const char * label;
+  const char * insert;
+  byte kind; /* 0=char, 1=num, 2=shift, 3=del, 4=sym, 5=space, 6=ok, 7=cancel, 8=clear, 9=chip */
+  byte active;
+} AFM_KBD_KEY;
+
+#define AFM_KBD_MAX_KEYS 64
+
+static void afm_kbd_draw_key(CANVAS * cv, const AFM_KBD_KEY * k, byte pressed, byte is_light_key) {
+  int r;
+  if (k->kind == 5 || k->kind == 6 || k->kind == 7 || k->kind == 8 || k->kind == 9) {
+    r = min(k->h / 2, agdp() * 6);
+  }
+  else {
+    r = min(k->h / 4, agdp() * 3);
+  }
+  if (r < 2) r = 2;
+
+  color bg, rim, fg;
+  if (k->kind == 6) {
+    /* Accent Enter / Done pill (signature Gboard action button) */
+    bg  = pressed ? ag_calculatealpha(acfg()->selectbg, acfg()->winbg, 60) : acfg()->selectbg;
+    rim = bg;
+    fg  = acfg()->selectfg;
+  }
+  else if (pressed) {
+    bg  = acfg()->selectbg;
+    rim = acfg()->selectbg;
+    fg  = acfg()->selectfg;
+  }
+  else if (k->kind == 2 && k->active == 2) {
+    /* Caps Lock active: solid accent */
+    bg  = acfg()->selectbg;
+    rim = acfg()->selectbg;
+    fg  = acfg()->selectfg;
+  }
+  else if (k->kind == 2 && k->active == 1) {
+    /* One-shot Shift active: tinted accent surface + accent border */
+    bg  = ag_calculatealpha(acfg()->controlbg, acfg()->selectbg, 55);
+    rim = acfg()->selectbg;
+    fg  = acfg()->controlfg;
+  }
+  else if (is_light_key) {
+    /* Regular letter / number key */
+    bg  = acfg()->controlbg;
+    rim = ag_calculatealpha(acfg()->controlbg, acfg()->border, 95);
+    fg  = acfg()->controlfg;
+  }
+  else {
+    /* Tonal modifier / toolbar key (Gboard secondary key tone) */
+    bg  = ag_calculatealpha(acfg()->dialogbg, acfg()->controlbg, 130);
+    rim = ag_calculatealpha(acfg()->dialogbg, acfg()->border, 120);
+    fg  = (k->kind == 5) ? acfg()->textfg_gray : acfg()->controlfg;
+  }
+
+  ag_roundgrad(cv, k->x, k->y, k->w, k->h, rim, rim, r);
+  if (k->w > 2 && k->h > 2) {
+    ag_roundgrad(cv, k->x + 1, k->y + 1, k->w - 2, k->h - 2, bg, bg, max(r - 1, 1));
+  }
+
+  if (k->label && k->label[0]) {
+    byte use_big = (k->kind == 0 && strlen(k->label) == 1 && k->h >= agdp() * 14) ? 1 : 0;
+    int tw = ag_txtwidth(k->label, use_big);
+    int th = ag_fontheight(use_big);
+    if (tw > k->w - (agdp() * 2) && use_big) {
+      use_big = 0;
+      tw = ag_txtwidth(k->label, 0);
+      th = ag_fontheight(0);
+    }
+    int tx = k->x + ((k->w - tw) / 2);
+    int ty = k->y + ((k->h - th) / 2);
+    if (tx < k->x + 2) tx = k->x + 2;
+    ag_text(cv, min(k->w - 4, tw + agdp()), tx, ty, k->label, fg, use_big);
+  }
+}
+
+static void afm_kbd_draw_popup(CANVAS * cv, const AFM_KBD_KEY * k) {
+  if (!k || (k->kind != 0 && k->kind != 1) || !k->label || !k->label[0]) return;
+  int popW = max(k->w + agdp() * 4, agdp() * 15);
+  int popH = max(k->h + agdp() * 4, agdp() * 16);
+  int popX = k->x + ((k->w - popW) / 2);
+  int popY = k->y - popH - (agdp() * 2);
+  if (popX < agdp()) popX = agdp();
+  if (popX + popW > agw() - agdp()) popX = agw() - agdp() - popW;
+  if (popY < agdp()) popY = agdp();
+
+  int r = min(popH / 4, agdp() * 4);
+  ag_roundgrad(cv, popX - 1, popY - 1, popW + 2, popH + 2, acfg()->border, acfg()->border, r + 1);
+  ag_roundgrad(cv, popX, popY, popW, popH, acfg()->selectbg, acfg()->selectbg, r);
+  int tw = ag_txtwidth(k->label, 1);
+  int th = ag_fontheight(1);
+  ag_text(cv, min(popW - 4, tw + agdp()), popX + (popW - tw) / 2, popY + (popH - th) / 2,
+          k->label, acfg()->selectfg, 1);
+}
+
+static int afm_kbd_build_layout(AFM_KBD_KEY * keys, int kbX, int kbY, int kbW,
+                                int tbH, int numH, int keyH, int kgap, int rgap,
+                                byte sym_page, byte shift_state) {
+  static const char * nums[10]       = { "1","2","3","4","5","6","7","8","9","0" };
+  static const char * q_low[10]      = { "q","w","e","r","t","y","u","i","o","p" };
+  static const char * q_up[10]       = { "Q","W","E","R","T","Y","U","I","O","P" };
+  static const char * a_low[9]       = { "a","s","d","f","g","h","j","k","l" };
+  static const char * a_up[9]        = { "A","S","D","F","G","H","J","K","L" };
+  static const char * z_low[7]       = { "z","x","c","v","b","n","m" };
+  static const char * z_up[7]        = { "Z","X","C","V","B","N","M" };
+
+  static const char * s1_r1[10]      = { "@","#","$","_","&","-","+","(",")","/" };
+  static const char * s1_r2[10]      = { "*","\"","'",":",";","!","?","~","=","%" };
+  static const char * s1_r3[7]       = { "\\","|","[","]","{","}","^" };
+
+  static const char * s2_r1[10]      = { "`","~","|","<",">","{","}","[","]","\\" };
+  static const char * s2_r2[10]      = { "!","@","#","$","%","^","&","*","(",")" };
+  static const char * s2_r3[7]       = { "-","_","+","=",":",";","/" };
+
+  static const char * chips[4]       = { "_", "-", "/", "." };
+
+  int n = 0;
+  int padX = agdp() * 2;
+  int innerX = kbX + padX;
+  int innerW = kbW - (padX * 2);
+  int y = kbY + rgap;
+
+  /* Row 0: Gboard-style Utility Toolbar (Cancel | _ - / . | Clear) */
+  int sideW = max((innerW * 19) / 100, agdp() * 20);
+  int midGap = agdp() * 2;
+  int midW = innerW - (sideW * 2) - (midGap * 2);
+  int chipW = (midW - (kgap * 3)) / 4;
+
+  keys[n++] = (AFM_KBD_KEY){ innerX, y, sideW, tbH, "Cancel", NULL, 7, 0 };
+  int cx = innerX + sideW + midGap;
+  int i;
+  for (i = 0; i < 4; i++) {
+    keys[n++] = (AFM_KBD_KEY){ cx + i * (chipW + kgap), y, chipW, tbH, chips[i], chips[i], 9, 0 };
+  }
+  keys[n++] = (AFM_KBD_KEY){ innerX + innerW - sideW, y, sideW, tbH, "Clear", NULL, 8, 0 };
+  y += tbH + rgap;
+
+  /* Row 1: Dedicated Number Row (1..0) */
+  int keyW10 = (innerW - (kgap * 9)) / 10;
+  int r10Off = (innerW - (keyW10 * 10 + kgap * 9)) / 2;
+  for (i = 0; i < 10; i++) {
+    keys[n++] = (AFM_KBD_KEY){ innerX + r10Off + i * (keyW10 + kgap), y, keyW10, numH, nums[i], nums[i], 1, 0 };
+  }
+  y += numH + rgap;
+
+  /* Row 2: QWERTY top row (10 keys) */
+  const char * const * r1 = (sym_page == 0) ? ((shift_state > 0) ? q_up : q_low)
+                                            : ((sym_page == 1) ? s1_r1 : s2_r1);
+  for (i = 0; i < 10; i++) {
+    keys[n++] = (AFM_KBD_KEY){ innerX + r10Off + i * (keyW10 + kgap), y, keyW10, keyH, r1[i], r1[i], 0, 0 };
+  }
+  y += keyH + rgap;
+
+  /* Row 3: ASDFGHJKL (authentic Gboard 9-key staggered row; 10 keys on symbol pages) */
+  if (sym_page == 0) {
+    const char * const * r2 = (shift_state > 0) ? a_up : a_low;
+    int r9Tot = keyW10 * 9 + kgap * 8;
+    int r9Off = (innerW - r9Tot) / 2;
+    for (i = 0; i < 9; i++) {
+      keys[n++] = (AFM_KBD_KEY){ innerX + r9Off + i * (keyW10 + kgap), y, keyW10, keyH, r2[i], r2[i], 0, 0 };
+    }
+  }
+  else {
+    const char * const * r2 = (sym_page == 1) ? s1_r2 : s2_r2;
+    for (i = 0; i < 10; i++) {
+      keys[n++] = (AFM_KBD_KEY){ innerX + r10Off + i * (keyW10 + kgap), y, keyW10, keyH, r2[i], r2[i], 0, 0 };
+    }
+  }
+  y += keyH + rgap;
+
+  /* Row 4: [Shift / =<] + 7 keys (ZXCVBNM) + [Del] */
+  const char * const * r3 = (sym_page == 0) ? ((shift_state > 0) ? z_up : z_low)
+                                            : ((sym_page == 1) ? s1_r3 : s2_r3);
+  int mid7W = keyW10 * 7 + kgap * 6;
+  int modW  = (innerW - mid7W - (kgap * 2)) / 2;
+  const char * shiftLbl = (sym_page == 0)
+                            ? ((shift_state == 2) ? "CAPS" : ((shift_state == 1) ? "SHIFT" : "Shift"))
+                            : ((sym_page == 1) ? "=\\<" : "1/2");
+  keys[n++] = (AFM_KBD_KEY){ innerX, y, modW, keyH, shiftLbl, NULL, 2, (sym_page == 0) ? shift_state : 0 };
+  int zX = innerX + modW + kgap;
+  for (i = 0; i < 7; i++) {
+    keys[n++] = (AFM_KBD_KEY){ zX + i * (keyW10 + kgap), y, keyW10, keyH, r3[i], r3[i], 0, 0 };
+  }
+  int delX = zX + mid7W + kgap;
+  int delW = (innerX + innerW) - delX;
+  keys[n++] = (AFM_KBD_KEY){ delX, y, delW, keyH, "Del", NULL, 3, 0 };
+  y += keyH + rgap;
+
+  /* Row 5: Bottom Gboard Bar ([?123/ABC] [,] [   Space   ] [.] [OK]) */
+  int wSym   = (innerW * 16) / 100;
+  int wComma = keyW10;
+  int wDot   = keyW10;
+  int wOk    = (innerW * 18) / 100;
+  int wSpc   = innerW - (wSym + wComma + wDot + wOk + kgap * 4);
+  int bx     = innerX;
+
+  keys[n++] = (AFM_KBD_KEY){ bx, y, wSym, keyH, (sym_page == 0) ? "?123" : "ABC", NULL, 4, 0 };
+  bx += wSym + kgap;
+  keys[n++] = (AFM_KBD_KEY){ bx, y, wComma, keyH, ",", ",", 0, 0 };
+  bx += wComma + kgap;
+  keys[n++] = (AFM_KBD_KEY){ bx, y, wSpc, keyH, "Space", " ", 5, 0 };
+  bx += wSpc + kgap;
+  keys[n++] = (AFM_KBD_KEY){ bx, y, wDot, keyH, ".", ".", 0, 0 };
+  bx += wDot + kgap;
+  keys[n++] = (AFM_KBD_KEY){ bx, y, (innerX + innerW) - bx, keyH, acfg()->text_ok, NULL, 6, 0 };
+
+  return n;
+}
+
+static int afm_kbd_hit_test(const AFM_KBD_KEY * keys, int n, int tx, int ty, int pad_tol) {
+  int i;
+  for (i = 0; i < n; i++) {
+    if (tx >= keys[i].x && tx < keys[i].x + keys[i].w &&
+        ty >= keys[i].y && ty < keys[i].y + keys[i].h) {
+      return i;
+    }
+  }
+  /* Slight gap tolerance so fast finger typing between keys still lands cleanly */
+  int best = -1;
+  int best_d2 = pad_tol * pad_tol + 1;
+  for (i = 0; i < n; i++) {
+    if (tx >= keys[i].x - pad_tol && tx < keys[i].x + keys[i].w + pad_tol &&
+        ty >= keys[i].y - pad_tol && ty < keys[i].y + keys[i].h + pad_tol) {
+      int cx = keys[i].x + keys[i].w / 2;
+      int cy = keys[i].y + keys[i].h / 2;
+      int dx = tx - cx;
+      int dy = ty - cy;
+      int d2 = dx * dx + dy * dy;
+      if (d2 < best_d2) {
+        best_d2 = d2;
+        best = i;
+      }
+    }
+  }
+  return best;
+}
+
 byte afm_input_dialog_ex(AWINDOWP parent, const char * title, const char * desc,
                          const char * initial, char * out_buf, size_t out_sz, int max_len) {
-  static const char * rows_lower[3][10] = {
-    { "q","w","e","r","t","y","u","i","o","p" },
-    { "a","s","d","f","g","h","j","k","l","-" },
-    { "z","x","c","v","b","n","m",".","_","/" }
-  };
-  static const char * rows_upper[3][10] = {
-    { "Q","W","E","R","T","Y","U","I","O","P" },
-    { "A","S","D","F","G","H","J","K","L","=" },
-    { "Z","X","C","V","B","N","M",",",":","/" }
-  };
-  static const char * rows_sym[3][10] = {
-    { "1","2","3","4","5","6","7","8","9","0" },
-    { "!","@","#","$","%","&","*","(",")","-" },
-    { "+","=","[","]","\"","'","~",";","?","\\" }
-  };
-
   if (max_len <= 0 || max_len > 511) {
     max_len = 511;
   }
@@ -507,165 +735,262 @@ byte afm_input_dialog_ex(AWINDOWP parent, const char * title, const char * desc,
     text[max_len] = '\0';
   }
 
-  byte mode = 0; /* 0 = lower, 1 = upper, 2 = symbols */
-  byte result = 0;
-  byte running = 1;
+  byte sym_page    = 0; /* 0 = letters, 1 = symbols 1/2, 2 = symbols 2/2 */
+  byte shift_state = 0; /* 0 = lower, 1 = one-shot Shift, 2 = Caps Lock */
+  byte result      = 0;
 
-  int pad   = agdp() * 3;
-  int winW  = aw_modal_width(pad, 250);
-  int inW   = winW - (pad * 2);
+  byte landscape = (agw() > agh()) ? 1 : 0;
+  int pad   = agdp() * (landscape ? 3 : 4);
+  int kgap  = max(agdp() - 2, 3);
+  int rgap  = max(agdp() + 1, 4);
+  int tbH   = agdp() * (landscape ? 9 : 11);
+  int keyH  = agdp() * (landscape ? 13 : 19);
+  int numH  = max((keyH * 78) / 100, ag_fontheight(0) + (agdp() * 3));
+  int safeB = agdp() * (landscape ? 2 : 5);
+
+  /* Ensure keyboard deck never exceeds 52% of screen height (Portrait) or 60% (Landscape) */
+  int maxDeckH = (agh() * (landscape ? 60 : 52)) / 100;
+  int deckH = rgap + tbH + rgap + numH + rgap + (keyH * 4) + (rgap * 3) + safeB;
+  if (deckH > maxDeckH) {
+    int fixedH = rgap * 6 + safeB;
+    int avail  = max(maxDeckH - fixedH, agdp() * 48);
+    keyH = max((avail * 100) / 560, ag_fontheight(0) + (agdp() * 2));
+    numH = max((keyH * 80) / 100, ag_fontheight(0) + agdp());
+    tbH  = max((keyH * 72) / 100, ag_fontheight(0) + agdp());
+    deckH = rgap + tbH + rgap + numH + rgap + (keyH * 4) + (rgap * 3) + safeB;
+  }
+
+  int kbW = landscape ? min(agw(), agdp() * 280) : agw();
+  int kbX = (agw() - kbW) / 2;
+  int kbY = agh() - deckH;
+
+  /* Top Floating Material 3 Input Card */
+  int cardW = aw_modal_width(pad, landscape ? 280 : 240);
+  int cardX = (agw() - cardW) / 2;
+  int inW   = cardW - (pad * 2);
   int titH  = ag_fontheight(1) + (pad * 2);
   int descH = 0;
   if (desc != NULL && desc[0] != '\0') {
-    descH = ag_txtheight(inW, (char *) desc, 0) + pad;
-    int maxDescH = ag_fontheight(0) * 4 + pad;
+    descH = ag_txtheight(inW, (char *) desc, 0) + (agdp() * 2);
+    int maxDescH = ag_fontheight(0) * (landscape ? 2 : 3) + (agdp() * 2);
     if (descH > maxDescH) descH = maxDescH;
   }
-  int boxH  = ag_fontheight(0) * 2 + (pad * 2);
-  int keyH  = agdp() * 18;
-  int kpad  = agdp();
-  if (kpad < 2) kpad = 2;
-  int btnH  = agdp() * 19;
-  int winH  = titH + descH + boxH + (keyH * 4) + btnH + (kpad * 5) + (pad * 4);
-  if (winH > agh() - (pad * 2)) {
-    keyH = agdp() * 14;
-    btnH = agdp() * 16;
-    winH = titH + descH + boxH + (keyH * 4) + btnH + (kpad * 5) + (pad * 4);
+  int boxH  = ag_fontheight(0) + (agdp() * 10);
+  int cardH = titH + descH + boxH + (pad * 2);
+  int availTop = kbY - (pad * 2);
+  if (cardH > availTop && descH > 0) {
+    descH = 0;
+    cardH = titH + boxH + (pad * 2);
   }
-  int winX  = (agw() - winW) / 2;
-  int winY  = (agh() - winH) / 2;
-  if (winY < pad) winY = pad;
-  int inX   = winX + pad;
-  int descY = winY + titH + pad;
+  int cardY = (kbY - cardH) / 2;
+  if (cardY < pad) cardY = pad;
+  int inX   = cardX + pad;
+  int descY = cardY + titH;
   int boxY  = descY + descH;
-  int kbY   = boxY + boxH + pad;
-  int keyW  = (inW - (kpad * 9)) / 10;
+
+  /* Mute parent window & capture clean dimmed backdrop once */
+  if (parent != NULL) {
+    parent->isActived = 0;
+  }
+  aw_set_on_dialog(1);
+
+  CANVAS saved_bg;
+  ag_canvas(&saved_bg, agw(), agh());
+  ag_draw(&saved_bg, agc(), 0, 0);
+
+  CANVAS backdrop;
+  ag_canvas(&backdrop, agw(), agh());
+  ag_draw(&backdrop, &saved_bg, 0, 0);
+  ag_rectopa(&backdrop, 0, 0, agw(), agh(), AG_COLOR_BLACK, 185);
+
+  /* Draw static Material 3 Input Card shell onto backdrop */
+  int cardR = agdp() * 5;
+  ag_roundgrad(&backdrop, cardX - 1, cardY - 1, cardW + 2, cardH + 2, acfg()->border, acfg()->border, cardR + 1);
+  ag_roundgrad(&backdrop, cardX, cardY, cardW, cardH, acfg()->dialogbg, acfg()->dialogbg, cardR);
+  if (title && title[0]) {
+    int tw = ag_txtwidth(title, 1);
+    ag_text(&backdrop, min(inW - (agdp() * 14), tw + agdp()), inX, cardY + pad, title, acfg()->dialogfg, 1);
+  }
+  if (descH > 0 && desc != NULL && desc[0] != '\0') {
+    ag_text(&backdrop, inW, inX, descY, (char *) desc, acfg()->textfg_gray, 0);
+  }
+
+  /* Draw static Gboard Keyboard Deck background onto backdrop */
+  color deck_bg = ag_calculatealpha(acfg()->winbg, acfg()->dialogbg, 170);
+  ag_rect(&backdrop, 0, kbY, agw(), 1, acfg()->border);
+  ag_rect(&backdrop, 0, kbY + 1, agw(), deckH - 1, deck_bg);
+
+  CANVAS frame;
+  ag_canvas(&frame, agw(), agh());
+
+  AFM_KBD_KEY keys[AFM_KBD_MAX_KEYS];
+  int key_cnt = 0;
+  int pressed_idx = -1;
+  byte need_full_redraw = 1;
+  byte running = 1;
 
   while (running) {
-    CANVAS bg;
-    ag_canvas(&bg, agw(), agh());
-    ag_draw(&bg, agc(), 0, 0);
-    ag_rectopa(&bg, 0, 0, agw(), agh(), AG_COLOR_BLACK, 185);
-    afm_draw_modal_chrome(&bg, winX, winY, winW, winH, titH, title);
+    if (need_full_redraw) {
+      key_cnt = afm_kbd_build_layout(keys, kbX, kbY, kbW, tbH, numH, keyH, kgap, rgap, sym_page, shift_state);
+      ag_draw(&frame, &backdrop, 0, 0);
 
-    if (descH > 0 && desc != NULL && desc[0] != '\0') {
-      ag_text(&bg, inW, inX, descY, (char *) desc, acfg()->dialogfg, 0);
-    }
+      /* Draw character counter top-right of input card */
+      char cntbuf[24];
+      snprintf(cntbuf, sizeof(cntbuf), "%u/%d", (unsigned) strlen(text), max_len);
+      int cw = ag_txtwidth(cntbuf, 0);
+      ag_text(&frame, cw + agdp(), cardX + cardW - pad - cw,
+              cardY + pad + max(0, (ag_fontheight(1) - ag_fontheight(0)) / 2),
+              cntbuf, acfg()->textfg_gray, 0);
 
-    /* Input preview box */
-    ag_roundgrad(&bg, inX - 1, boxY - 1, inW + 2, boxH + 2,
-                 acfg()->border, acfg()->border_g, agdp() * 2);
-    ag_roundgrad(&bg, inX, boxY, inW, boxH,
-                 acfg()->textbg, acfg()->textbg, agdp() * 2);
+      /* Draw Material 3 Outlined Input Field with crisp accent focus border + caret */
+      int fldR = agdp() * 3;
+      ag_roundgrad(&frame, inX, boxY, inW, boxH, acfg()->selectbg, acfg()->selectbg, fldR);
+      ag_roundgrad(&frame, inX + 2, boxY + 2, inW - 4, boxH - 4, acfg()->textbg, acfg()->textbg, max(fldR - 1, 1));
 
-    char disp[520];
-    snprintf(disp, sizeof(disp), "%s_", text);
-    /* Trim left side for preview if text exceeds input box width */
-    const char * show = disp;
-    int maxTxtW = inW - (pad * 2);
-    while (*show && ag_txtwidth((char *) show, 0) > maxTxtW) {
-      show++;
-    }
-    ag_text(&bg, maxTxtW, inX + pad, boxY + (boxH - ag_fontheight(0)) / 2,
-            (char *) show, acfg()->textfg, 0);
-
-    AWINDOWP hWin = aw(&bg);
-
-    /* 3 x 10 character rows -> touchmsg 100..129 */
-    int r, c;
-    for (r = 0; r < 3; r++) {
-      int ry = kbY + r * (keyH + kpad);
-      for (c = 0; c < 10; c++) {
-        const char * lbl = (mode == 0) ? rows_lower[r][c] :
-                           (mode == 1) ? rows_upper[r][c] : rows_sym[r][c];
-        int kx = inX + c * (keyW + kpad);
-        acbutton(hWin, kx, ry, keyW, keyH, (char *) lbl, 0, (byte)(100 + r * 10 + c));
+      const char * show = text;
+      int maxTxtW = inW - (pad * 2) - (agdp() * 2);
+      while (*show && ag_txtwidth((char *) show, 0) > maxTxtW) {
+        show++;
       }
-    }
-
-    /* Row 4: Shift/ABC | 123/abc | Space | Clear | Del */
-    int r4y = kbY + 3 * (keyH + kpad);
-    int wShift = (inW * 18) / 100;
-    int wSym   = (inW * 18) / 100;
-    int wClr   = (inW * 16) / 100;
-    int wDel   = (inW * 18) / 100;
-    int wSpc   = inW - (wShift + wSym + wClr + wDel + kpad * 4);
-    int curx   = inX;
-
-    acbutton(hWin, curx, r4y, wShift, keyH, (mode == 1) ? "abc" : "ABC", 0, 60);
-    curx += wShift + kpad;
-    acbutton(hWin, curx, r4y, wSym, keyH, (mode == 2) ? "abc" : "123", 0, 61);
-    curx += wSym + kpad;
-    acbutton(hWin, curx, r4y, wSpc, keyH, "Space", 0, 62);
-    curx += wSpc + kpad;
-    acbutton(hWin, curx, r4y, wClr, keyH, "Clr", 0, 63);
-    curx += wClr + kpad;
-    acbutton(hWin, curx, r4y, wDel, keyH, "Del", 0, 64);
-
-    /* Bottom row: Cancel (left) | OK (right) */
-    int actY = r4y + keyH + pad;
-    int actW = (inW - pad) / 2;
-    acbutton(hWin, inX, actY, actW, btnH, acfg()->text_back, 0, 5);
-    acbutton(hWin, inX + actW + pad, actY, actW, btnH, acfg()->text_ok, 0, 6);
-
-    aw_set_on_dialog(1);
-    aw_show_ex(hWin, 4, 0, NULL);
-
-    dword msg = aw_dispatch(hWin);
-    byte m = aw_gm(msg);
-    if (m >= 100 && m < 130) {
-      int idx = m - 100;
-      const char * ch = (mode == 0) ? rows_lower[idx / 10][idx % 10] :
-                        (mode == 1) ? rows_upper[idx / 10][idx % 10] :
-                                      rows_sym[idx / 10][idx % 10];
-      size_t curlen = strlen(text);
-      size_t addlen = strlen(ch);
-      if (curlen + addlen <= (size_t) max_len && curlen + addlen + 1 < sizeof(text)) {
-        strcat(text, ch);
-        ani_audio_play("key");
+      int tx = inX + pad;
+      int ty = boxY + (boxH - ag_fontheight(0)) / 2;
+      int shownW = 0;
+      if (*show) {
+        shownW = ag_txtwidth((char *) show, 0);
+        ag_text(&frame, maxTxtW, tx, ty, (char *) show, acfg()->textfg, 0);
       }
-    }
-    else if (m == 60) {
-      mode = (mode == 1) ? 0 : 1;
-    }
-    else if (m == 61) {
-      mode = (mode == 2) ? 0 : 2;
-    }
-    else if (m == 62) {
-      size_t curlen = strlen(text);
-      if (curlen + 1 <= (size_t) max_len && curlen + 2 < sizeof(text)) {
-        text[curlen] = ' ';
-        text[curlen + 1] = '\0';
-        ani_audio_play("key");
+      /* Crisp Material You vertical caret bar */
+      int caretH = ag_fontheight(0);
+      int caretW = max(agdp() / 3, 2);
+      ag_rect(&frame, tx + shownW + 2, ty, caretW, caretH, acfg()->selectbg);
+
+      /* Draw all keyboard keys */
+      int i;
+      for (i = 0; i < key_cnt; i++) {
+        byte is_char = (keys[i].kind == 0 || keys[i].kind == 1) ? 1 : 0;
+        afm_kbd_draw_key(&frame, &keys[i], (i == pressed_idx) ? 1 : 0, is_char);
       }
-    }
-    else if (m == 63) {
-      text[0] = '\0';
-      ani_audio_play("back");
-    }
-    else if (m == 64) {
-      afm_utf8_pop_char(text);
-      ani_audio_play("back");
-    }
-    else if (m == 6) {
-      snprintf(out_buf, out_sz, "%s", text);
-      ani_audio_play("ok");
-      result = 1;
-      running = 0;
-    }
-    else if (m == 5) {
-      result = 0;
-      running = 0;
+      if (pressed_idx >= 0 && pressed_idx < key_cnt) {
+        afm_kbd_draw_popup(&frame, &keys[pressed_idx]);
+      }
+
+      ag_draw(NULL, &frame, 0, 0);
+      ag_sync();
+      need_full_redraw = 0;
     }
 
-    aw_destroy(hWin);
-    ag_ccanvas(&bg);
-    aw_set_on_dialog(0);
+    ATEV atev;
+    int action = atouch_wait(&atev);
+    switch (action) {
+      case ATEV_BACK:
+        if (!atev.d) {
+          result = 0;
+          running = 0;
+        }
+        break;
+
+      case ATEV_SELECT:
+        if (!atev.d) {
+          snprintf(out_buf, out_sz, "%s", text);
+          ani_audio_play("ok");
+          result = 1;
+          running = 0;
+        }
+        break;
+
+      case ATEV_MOUSEDN: {
+        int hit = afm_kbd_hit_test(keys, key_cnt, atev.x, atev.y, max(kgap, agdp()));
+        if (hit >= 0) {
+          pressed_idx = hit;
+          vibrate(14);
+          need_full_redraw = 1;
+        }
+        else if (atev.y < cardY) {
+          /* Tapping dark scrim above card cancels cleanly */
+          result = 0;
+          running = 0;
+        }
+      } break;
+
+      case ATEV_MOUSEMV: {
+        if (pressed_idx >= 0) {
+          int hit = afm_kbd_hit_test(keys, key_cnt, atev.x, atev.y, max(kgap, agdp()));
+          if (hit != pressed_idx) {
+            pressed_idx = hit;
+            need_full_redraw = 1;
+          }
+        }
+      } break;
+
+      case ATEV_MOUSEUP: {
+        int hit = pressed_idx;
+        pressed_idx = -1;
+        if (hit >= 0 && hit < key_cnt) {
+          const AFM_KBD_KEY * k = &keys[hit];
+          if (k->kind == 0 || k->kind == 1 || k->kind == 5 || k->kind == 9) {
+            if (k->insert != NULL) {
+              size_t curlen = strlen(text);
+              size_t addlen = strlen(k->insert);
+              if (curlen + addlen <= (size_t) max_len && curlen + addlen + 1 < sizeof(text)) {
+                strcat(text, k->insert);
+                ani_audio_play("tap");
+                /* One-shot Shift automatically returns to lowercase after typing a letter */
+                if (k->kind == 0 && sym_page == 0 && shift_state == 1) {
+                  shift_state = 0;
+                }
+              }
+            }
+          }
+          else if (k->kind == 2) {
+            if (sym_page == 0) {
+              shift_state = (byte)((shift_state + 1) % 3); /* lower -> 1-shot Shift -> CAPS -> lower */
+            }
+            else {
+              sym_page = (sym_page == 1) ? 2 : 1;
+            }
+            ani_audio_play("tap");
+          }
+          else if (k->kind == 3) {
+            afm_utf8_pop_char(text);
+            ani_audio_play("back");
+          }
+          else if (k->kind == 4) {
+            sym_page = (sym_page == 0) ? 1 : 0;
+            ani_audio_play("tap");
+          }
+          else if (k->kind == 6) {
+            snprintf(out_buf, out_sz, "%s", text);
+            ani_audio_play("ok");
+            result = 1;
+            running = 0;
+          }
+          else if (k->kind == 7) {
+            ani_audio_play("back");
+            result = 0;
+            running = 0;
+          }
+          else if (k->kind == 8) {
+            text[0] = '\0';
+            ani_audio_play("back");
+          }
+        }
+        need_full_redraw = 1;
+      } break;
+    }
   }
 
+  ag_ccanvas(&frame);
+  ag_ccanvas(&backdrop);
+  aw_set_on_dialog(0);
   if (parent != NULL) {
+    parent->isActived = 1;
     aw_draw(parent);
   }
+  else {
+    ag_draw(NULL, &saved_bg, 0, 0);
+    ag_sync();
+  }
+  ag_ccanvas(&saved_bg);
   return result;
 }
 
