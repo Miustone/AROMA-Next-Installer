@@ -831,6 +831,10 @@ void aui_redraw() {
   /* Subtle hairline divider under titlebar for modern AMOLED Material 3 separation */
   if (aui_is_m3()) {
     ag_rect(&aui_bg, 0, sbH + capH - 1, agw(), 1, ag_calculatealpha(acfg()->titlebg, acfg()->border, 120));
+    if (aui_is_carbon()) {
+      /* IBM Carbon UI Shell 2px IBM Blue 60 architectural top bar */
+      ag_rect(&aui_bg, 0, sbH, agw(), max(agdp() / 3, 2), acfg()->selectbg);
+    }
   }
   
   aui_isbgredraw = 0;

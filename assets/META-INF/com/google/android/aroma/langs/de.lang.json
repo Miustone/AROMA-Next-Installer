@@ -42,7 +42,7 @@
     "settings": {
       "title": "Einstellungen",
       "sec_appearance": "DARSTELLUNG",
-      "sec_tools": "WERKZEUGE & SYSTEM",
+      "sec_tools": "WERKZEUGE",
       "sec_installer": "INSTALLER"
     },
     "install": {

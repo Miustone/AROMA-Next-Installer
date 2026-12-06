@@ -868,7 +868,7 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     int rx = landscape ? (colW + colGap) : 0;
     int ry = agdp() * 2;
 
-    /* 2x2 Quick-Tiles Grid (top of left column in Landscape, top of sheet in Portrait) */
+    /* 2x2 Quick-Tiles Grid: Brightness | Language (1-tap) / Haptics (1-tap) | Rotation (1-tap) */
     struct { const char * t; const char * s; byte act; byte on; } qtiles[4];
     int qcnt = 0;
     if (has_bl) {
@@ -878,10 +878,10 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
       qtiles[qcnt].on = 1;
       qcnt++;
     }
-    qtiles[qcnt].t = ani_tr("appearance.sound_pack", "Sound");
-    qtiles[qcnt].s = v_snd;
-    qtiles[qcnt].act = ASET_ACT_SOUND;
-    qtiles[qcnt].on = ani_settings_get_sound() ? 1 : 0;
+    qtiles[qcnt].t = ani_tr("appearance.language", "Language");
+    qtiles[qcnt].s = v_lang;
+    qtiles[qcnt].act = ASET_ACT_LANG;
+    qtiles[qcnt].on = 1;
     qcnt++;
     if (has_hap) {
       qtiles[qcnt].t = ani_tr("appearance.haptics", "Haptics");
@@ -916,50 +916,45 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     }
     ly += ((qcnt + 1) / 2) * (tileH + qgap) + (agdp() * 2);
 
-    /* Section 1: APPEARANCE */
-    const char * app_t[6] = {
+    /* Section 1: APPEARANCE (includes Sound Pack) */
+    const char * app_t[7] = {
       ani_tr("appearance.theme",      "Theme"),
       ani_tr("appearance.accent",     "Accent Color"),
       ani_tr("appearance.font",       "Font"),
       ani_tr("appearance.ui_scale",   "UI Scale (DPI)"),
       ani_tr("appearance.font_size",  "Font Size"),
+      ani_tr("appearance.sound_pack", "Sound Pack"),
       ani_tr("appearance.transition", "Transitions")
     };
-    const char * app_s[6] = { v_theme, v_accent, v_font, v_scale, v_fsize, v_trans };
-    const byte   app_a[6] = { ASET_ACT_THEME, ASET_ACT_ACCENT, ASET_ACT_FONT,
-                              ASET_ACT_UISCALE, ASET_ACT_FONTSIZE, ASET_ACT_TRANS };
+    const char * app_s[7] = { v_theme, v_accent, v_font, v_scale, v_fsize, v_snd, v_trans };
+    const byte   app_a[7] = { ASET_ACT_THEME, ASET_ACT_ACCENT, ASET_ACT_FONT,
+                              ASET_ACT_UISCALE, ASET_ACT_FONTSIZE, ASET_ACT_SOUND, ASET_ACT_TRANS };
     if (landscape) {
       aset_add_group_rows(items, &item_cnt, rx, &ry, colW,
                           ani_tr("settings.sec_appearance", "APPEARANCE"),
-                          app_t, app_s, app_a, NULL, 6, rowH, pad);
+                          app_t, app_s, app_a, NULL, 7, rowH, pad);
     }
     else {
       aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
                           ani_tr("settings.sec_appearance", "APPEARANCE"),
-                          app_t, app_s, app_a, NULL, 6, rowH, pad);
+                          app_t, app_s, app_a, NULL, 7, rowH, pad);
     }
 
-    /* Section 2: TOOLS & SYSTEM */
-    const char * tls_t[3];
-    const char * tls_s[3];
-    byte         tls_a[3];
-    int          tls_n = 0;
+    /* Section 2: TOOLS */
     if (!in_fm) {
-      tls_t[tls_n] = ani_tr("menu.filemanager", "Filemanager & Rescue (ANF)");
-      tls_s[tls_n] = "Modules, Bootloop-Saver, 1-Tap Rollback";
-      tls_a[tls_n++] = ASET_ACT_ANF;
-
-      tls_t[tls_n] = ani_tr("menu.presets", "Presets (.anipreset)");
-      tls_s[tls_n] = "Save or load installer configuration";
-      tls_a[tls_n++] = ASET_ACT_PRESETS;
+      const char * tls_t[2] = {
+        ani_tr("menu.filemanager", "Filemanager & Rescue (ANF)"),
+        ani_tr("menu.presets",     "Presets (.anipreset)")
+      };
+      const char * tls_s[2] = {
+        "Modules, Bootloop-Saver, 1-Tap Rollback",
+        "Save or load installer configuration"
+      };
+      const byte tls_a[2] = { ASET_ACT_ANF, ASET_ACT_PRESETS };
+      aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
+                          ani_tr("settings.sec_tools", "TOOLS"),
+                          tls_t, tls_s, tls_a, NULL, 2, rowH, pad);
     }
-    tls_t[tls_n] = ani_tr("appearance.language", "Language");
-    tls_s[tls_n] = v_lang;
-    tls_a[tls_n++] = ASET_ACT_LANG;
-
-    aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
-                        ani_tr("settings.sec_tools", "TOOLS & SYSTEM"),
-                        tls_t, tls_s, tls_a, NULL, tls_n, rowH, pad);
 
     /* Section 3: INSTALLER */
     const char * ins_t[2] = {
@@ -1071,6 +1066,10 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
             }
             ag_roundgrad(&content_cv, it->x, it->y, it->w, it->h, rim, rim, tileR);
             ag_roundgrad(&content_cv, it->x + 1, it->y + 1, it->w - 2, it->h - 2, bg, bg, max(tileR - 1, 1));
+            if (sharp_ui && it->active && !is_p) {
+              /* IBM Carbon signature 3px left accent rail on active tiles */
+              ag_rect(&content_cv, it->x + 1, it->y + 1, max(agdp() / 2, 3), it->h - 2, acfg_var.selectbg);
+            }
             int tx = it->x + (agdp() * 3);
             int tw = max(it->w - (agdp() * 6), agdp() * 10);
             int ty = it->y + ((it->h - (ag_fontheight(0) * 2 + agdp())) / 2);

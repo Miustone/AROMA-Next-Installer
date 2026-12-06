@@ -137,6 +137,9 @@ void acmenu_redrawitem(ACONTROLP ctl, int index) {
     }
     ag_roundgrad(c, 0, cy, d->clientWidth, ch, card_border, card_border, m3_r);
     ag_roundgrad(c, 1, cy + 1, d->clientWidth - 2, ch - 2, card_bg, card_bg, max(m3_r - 1, 1));
+    if (aui_is_carbon() && (index == d->touchedItem || index == d->activeItem || ((index == d->focusedItem) && d->focused))) {
+      ag_rect(c, 1, cy + 1, max(agdp() / 2, 3), ch - 2, acfg()->selectbg);
+    }
   }
   else {
     if (index == d->touchedItem) {

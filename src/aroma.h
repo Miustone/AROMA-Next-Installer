@@ -1081,6 +1081,8 @@ void acmenu_setscroll(ACONTROLP ctl, int y);
 void acmenu_set_m3_colors(ACONTROLP ctl, color bg, color card);
 void acmenu_set_active_index(ACONTROLP ctl, int idx);
 #define aui_is_m3() 1
+/* IBM Design Language (Carbon v11): 0px crisp geometry, IBM Blue 60 fills, monochrome square icon tiles */
+#define aui_is_carbon() (acfg()->btnroundsz <= 2)
 
 /* CHECKBOX + OPTIONBOX HYBRID */
 ACONTROLP acchkopt(

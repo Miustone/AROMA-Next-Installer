@@ -20,6 +20,7 @@
  * AROMA FILEMANAGER PNG & PNG Font Handler
  *
  */
+#include <math.h>
 #include <png.h>
 #include "../aroma.h"
 
@@ -628,6 +629,59 @@ byte apng_stretch_(
   float xscale = ((float) sw) / ((float) dw);
   float yscale = ((float) sh) / ((float) dh);
   int x, y;
+
+  /* IBM Carbon Icon Transformer:
+   * Replace circular colored Material-You 192x192 icon bubbles with crisp 0px
+   * IBM Carbon architectural square pictogram tiles (Gray 90 + 1px border + 2px IBM Blue 60 top bar)
+   * and extract the clean anti-aliased glyph in IBM Gray 10 (#F4F4F4). */
+  if (aui_is_carbon() && p->c == 4 && p->w == 192 && p->h == 192 && sx == 0 && sy == 0 && sw == 192 && sh == 192) {
+    int ring_pos = (24 * p->w) + (p->w / 2);
+    int bg_lum = 60;
+    if (p->a[ring_pos] > 200) {
+      bg_lum = ((int) p->r[ring_pos] * 30 + (int) p->g[ring_pos] * 59 + (int) p->b[ring_pos] * 11) / 100;
+    }
+    int thresh = bg_lum + 24;
+    int span   = (215 - thresh);
+    if (span < 40) span = 40;
+
+    color tile_bg  = acfg()->dialogbg;
+    color tile_bd  = acfg()->border;
+    color tile_top = acfg()->selectbg;
+    color glyph_fg = acfg()->winfg;
+    byte  gr = ag_r(glyph_fg), gg = ag_g(glyph_fg), gb = ag_b(glyph_fg);
+    byte  br = ag_r(tile_bg),  bg = ag_g(tile_bg),  bb = ag_b(tile_bg);
+
+    /* Crisp 0px IBM Carbon square icon container + 2px top IBM Blue 60 rail */
+    ag_rect(_b, dx, dy, dw, dh, tile_bd);
+    if (dw > 2 && dh > 2) {
+      ag_rect(_b, dx + 1, dy + 1, dw - 2, dh - 2, tile_bg);
+      int topH = max(dh / 16, 2);
+      ag_rect(_b, dx, dy, dw, topH, tile_top);
+    }
+
+    for (y = 0; y < dh; y++) {
+      for (x = 0; x < dw; x++) {
+        int xpos = (int) roundf((float) x * xscale);
+        int ypos = (int) roundf((float) y * yscale);
+        if (xpos >= p->w || ypos >= p->h) continue;
+        int spos = (ypos * p->w) + xpos;
+        if (p->a[spos] < 64) continue;
+        int lum = ((int) p->r[spos] * 30 + (int) p->g[spos] * 59 + (int) p->b[spos] * 11) / 100;
+        if (lum <= thresh) continue;
+        int alpha = ((lum - thresh) * 255) / span;
+        if (alpha > 255) alpha = 255;
+        int dpx = x + dx;
+        int dpy = y + dy;
+        if (dpx <= dx || dpx >= dx + dw - 1 || dpy <= dy + 1 || dpy >= dy + dh - 1) continue;
+        byte ra = (byte)(255 - alpha);
+        byte dr = (byte)(((int) br * ra + (int) gr * alpha) >> 8);
+        byte dg = (byte)(((int) bg * ra + (int) gg * alpha) >> 8);
+        byte db = (byte)(((int) bb * ra + (int) gb * alpha) >> 8);
+        ag_setpixel(_b, dpx, dpy, ag_rgb(dr, dg, db));
+      }
+    }
+    return 1;
+  }
   
   for (y = 0; y < dh; y++) {
     for (x = 0; x < dw; x++) {

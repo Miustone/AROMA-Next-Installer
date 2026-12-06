@@ -243,40 +243,53 @@ ACONTROLP imgbtn_reinit(
   d->touchmsg  = touchmsg;
   //-- Draw Rest / Pushed / Focused Control
   if (aui_is_m3()) {
+    byte carbon = aui_is_carbon() ? 1 : 0;
     int padX   = isflat ? (agdp() * 2) : 0;
     int padY   = isflat ? (agdp() * 2) : 0;
     int cw     = w - (padX * 2);
     int ch     = h - (padY * 2);
-    int card_r = isflat ? (agdp() * 7) : min(ch / 2, agdp() * 12);
+    int card_r = carbon ? 0 : (isflat ? (agdp() * 7) : min(ch / 2, agdp() * 12));
 
-    color rest_bg = is_primary_nav
-                    ? ag_calculatealpha(acfg()->dialogbg, acfg()->selectbg, 52)
-                    : acfg()->dialogbg;
-    color rest_bd = is_primary_nav ? acfg()->selectbg : acfg()->border;
+    color rest_bg, rest_bd, rest_fg;
+    if (carbon) {
+      /* Authentic IBM Carbon Buttons: Primary = solid IBM Blue 60 (#0F62FE), Secondary = Gray 80 (#393939) */
+      rest_bg = is_primary_nav ? acfg()->selectbg : acfg()->controlbg;
+      rest_bd = is_primary_nav ? acfg()->selectbg : acfg()->border;
+      rest_fg = is_primary_nav ? acfg()->selectfg : acfg()->controlfg;
+    }
+    else {
+      rest_bg = is_primary_nav
+                ? ag_calculatealpha(acfg()->dialogbg, acfg()->selectbg, 52)
+                : acfg()->dialogbg;
+      rest_bd = is_primary_nav ? acfg()->selectbg : acfg()->border;
+      rest_fg = acfg()->controlfg;
+    }
 
     ag_draw_ex(&d->control, win->bg, 0, 0, x, y, w, h);
     ag_roundgrad(&d->control, padX, padY, cw, ch, rest_bd, rest_bd, card_r);
-    ag_roundgrad(&d->control, padX + 1, padY + 1, cw - 2, ch - 2, rest_bg, rest_bg, max(card_r - 1, 1));
+    ag_roundgrad(&d->control, padX + 1, padY + 1, cw - 2, ch - 2, rest_bg, rest_bg, max(card_r - 1, 0));
     if (text != NULL) {
-      ag_text(&d->control, txtDrawW, txtx, txty, vtext, acfg()->controlfg, 0);
+      ag_text(&d->control, txtDrawW, txtx, txty, vtext, rest_fg, 0);
     }
 
     ag_draw_ex(&d->control_pushed, win->bg, 0, 0, x, y, w, h);
-    color m3_push = ag_calculatealpha(acfg()->dialogbg, acfg()->selectbg, 105);
+    color push_bg = carbon
+                    ? (is_primary_nav ? acfg()->selectbg_g : acfg()->selectbg)
+                    : ag_calculatealpha(acfg()->dialogbg, acfg()->selectbg, 105);
+    color push_fg = carbon ? acfg()->selectfg : acfg()->controlfg;
     ag_roundgrad(&d->control_pushed, padX, padY, cw, ch, acfg()->selectbg, acfg()->selectbg, card_r);
-    ag_roundgrad(&d->control_pushed, padX + 1, padY + 1, cw - 2, ch - 2, m3_push, m3_push, max(card_r - 1, 1));
+    ag_roundgrad(&d->control_pushed, padX + 1, padY + 1, cw - 2, ch - 2, push_bg, push_bg, max(card_r - 1, 0));
     if (text != NULL) {
-      ag_text(&d->control_pushed, txtDrawW, txtx, txty, vtext, acfg()->controlfg, 0);
+      ag_text(&d->control_pushed, txtDrawW, txtx, txty, vtext, push_fg, 0);
     }
 
-    /* Keep resting look on touch focus for bottom nav cards so 3-dot doesn't glow blue while idle */
     ag_draw_ex(&d->control_focused, win->bg, 0, 0, x, y, w, h);
     color foc_bg = isflat ? rest_bg : ag_calculatealpha(acfg()->controlbg, acfg()->selectbg, 40);
     color foc_bd = isflat ? rest_bd : acfg()->selectbg;
     ag_roundgrad(&d->control_focused, padX, padY, cw, ch, foc_bd, foc_bd, card_r);
-    ag_roundgrad(&d->control_focused, padX + 1, padY + 1, cw - 2, ch - 2, foc_bg, foc_bg, max(card_r - 1, 1));
+    ag_roundgrad(&d->control_focused, padX + 1, padY + 1, cw - 2, ch - 2, foc_bg, foc_bg, max(card_r - 1, 0));
     if (text != NULL) {
-      ag_text(&d->control_focused, txtDrawW, txtx, txty, vtext, acfg()->controlfg, 0);
+      ag_text(&d->control_focused, txtDrawW, txtx, txty, vtext, rest_fg, 0);
     }
   }
   else {

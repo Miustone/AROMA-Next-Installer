@@ -2128,6 +2128,11 @@ byte ag_roundgrad_ex(CANVAS * _b, int x, int y, int w, int h, color cl1, color c
   if (_b == NULL) {
     _b = &ag_c;
   }
+
+  /* IBM Carbon Design Language: enforce crisp 0px architectural geometry globally */
+  if (aui_is_carbon()) {
+    roundsz = 0;
+  }
   
   if ((tlr == 2) || (trr == 2) || (blr == 2) || (brr == 2)) {
     if (tlr == 2) {

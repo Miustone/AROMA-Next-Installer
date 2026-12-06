@@ -42,7 +42,7 @@
     "settings": {
       "title": "Settings",
       "sec_appearance": "APPEARANCE",
-      "sec_tools": "TOOLS & SYSTEM",
+      "sec_tools": "TOOLS",
       "sec_installer": "INSTALLER"
     },
     "install": {
