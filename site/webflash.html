@@ -301,9 +301,9 @@
   </main>
 
   <script type="module">
-    import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.1.0';
-    import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.1.0';
-    import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0';
+    import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.6.0?deps=@yume-chan/stream-extra@2.6.1';
+    import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.1.0?deps=@yume-chan/adb@2.6.0,@yume-chan/stream-extra@2.6.1';
+    import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0?deps=@yume-chan/adb@2.6.0,@yume-chan/stream-extra@2.6.1';
     import { ReadableStream as YumeReadableStream } from 'https://esm.sh/@yume-chan/stream-extra@2.6.1';
 
     const $ = (id) => document.getElementById(id);
@@ -449,13 +449,24 @@
           return;
         }
         log(`[webusb] Selected USB device: ${device.name || 'Android'} (${device.serial})`);
-        setConnState('busy', 'Authenticating — check phone screen for USB Debugging prompt...');
+        setConnState('busy', 'Opening USB endpoints...');
         const connection = await device.connect();
-        const transport = await AdbDaemonTransport.authenticate({
-          serial: device.serial,
-          connection,
-          credentialStore
-        });
+        log('[webusb] USB endpoints claimed. Starting ADB RSA handshake (check unlocked phone screen)...');
+        setConnState('busy', 'Authenticating — check unlocked phone screen for USB Debugging prompt...');
+        const hintTimer = setTimeout(() => {
+          log('[tip] Still waiting on ADB auth? 1) Unlock phone screen & exit any fullscreen overlay so "Allow USB debugging?" is visible. 2) If adb.exe was used earlier, unplug & replug USB-C once to reset adbd.');
+        }, 7000);
+        let transport;
+        try {
+          transport = await AdbDaemonTransport.authenticate({
+            serial: device.serial,
+            connection,
+            credentialStore,
+            initialDelayedAckBytes: 0
+          });
+        } finally {
+          clearTimeout(hintTimer);
+        }
         adb = new Adb(transport);
         $('devSerial').textContent = device.serial;
         setConnState('ok', `Connected: ${device.serial}`);
