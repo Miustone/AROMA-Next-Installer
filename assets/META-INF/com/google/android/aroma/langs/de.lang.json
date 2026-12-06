@@ -39,6 +39,12 @@
     "preflight": {
       "title": "Preflight & Sicherheits-Check"
     },
+    "settings": {
+      "title": "Einstellungen",
+      "sec_appearance": "DARSTELLUNG",
+      "sec_tools": "WERKZEUGE & SYSTEM",
+      "sec_installer": "INSTALLER"
+    },
     "install": {
       "save_logs": "Logs speichern",
       "hide_log": "Log ausblenden",

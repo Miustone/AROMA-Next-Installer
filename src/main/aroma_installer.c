@@ -1115,7 +1115,7 @@ int aroma_start_install(
           aui_calc_nav_geom(nHeight, &nLeft, &nWidth);
           int nY = py - agdp() * 2;
           imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, (char *) ani_tr("install.save_logs", "Save Logs"), 4, 8);
-          ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
+          ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
           aw_show_ex(hWin, 4, 0, nxtbtn);
         }
         break;

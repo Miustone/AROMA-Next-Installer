@@ -418,8 +418,7 @@ Value * AROMA_VIEWBOX(const char * name, State * state, int argc, Expr * argv[])
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, "Save Logs", 4, 8);
   }
   
-  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
   char save_var_name[256];
   
   if (argc == 6) {
@@ -430,10 +429,10 @@ Value * AROMA_VIEWBOX(const char * name, State * state, int argc, Expr * argv[])
   //-- Release Arguments
   _FREEARGS();
   //-- Dispatch Message
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   /*
   aw_show(hWin);
-  aw_setfocus(hWin, menubtn);
+  aw_setfocus(hWin, nxtbtn);
   */
   byte ondispatch     = 1;
   byte is_checked     = 0;
@@ -664,15 +663,14 @@ Value * AROMA_TEXTBOX(const char * name, State * state, int argc, Expr * argv[])
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, "Save Logs", 4, 8);
   }
   
-  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
   //-- Release Arguments
   _FREEARGS();
   //-- Dispatch Message
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   /*
     aw_show(hWin);
-    aw_setfocus(hWin, menubtn);
+    aw_setfocus(hWin, nxtbtn);
   */
   byte ondispatch     = 1;
   
@@ -848,8 +846,7 @@ Value * AROMA_CHECKOPT(const char * name, State * state, int argc, Expr * argv[]
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, "Save Logs", 4, 8);
   }
   
-  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
   //-- Populate Checkbox Items
   char propkey[64];
   char groupiid[64][32];
@@ -913,10 +910,10 @@ Value * AROMA_CHECKOPT(const char * name, State * state, int argc, Expr * argv[]
   //-- Release Arguments
   _FREEARGS();
   //-- Dispatch Message
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   /*
     aw_show(hWin);
-    aw_setfocus(hWin, menubtn);
+    aw_setfocus(hWin, nxtbtn);
   */
   byte ondispatch = 1;
   
@@ -1128,8 +1125,7 @@ Value * AROMA_CHECKBOX(const char * name, State * state, int argc, Expr * argv[]
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, "Save Logs", 4, 8);
   }
   
-  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
   //-- Populate Checkbox Items
   char propkey[64];
   int idx = 0;
@@ -1161,10 +1157,10 @@ Value * AROMA_CHECKBOX(const char * name, State * state, int argc, Expr * argv[]
   //-- Release Arguments
   _FREEARGS();
   //-- Dispatch Message
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   /*
     aw_show(hWin);
-    aw_setfocus(hWin, menubtn);
+    aw_setfocus(hWin, nxtbtn);
   */
   byte ondispatch = 1;
   
@@ -1363,8 +1359,7 @@ Value * AROMA_SELECTBOX(const char * name, State * state, int argc, Expr * argv[
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, NULL, "Save Logs", 4, 8);
   }
   
-  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
   char propkey[64];
   //-- Populate Checkbox Items
   int group_id = 0;
@@ -1397,10 +1392,10 @@ Value * AROMA_SELECTBOX(const char * name, State * state, int argc, Expr * argv[
   //-- Release Arguments
   _FREEARGS();
   //-- Dispatch Message
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   /*
     aw_show(hWin);
-    aw_setfocus(hWin, menubtn);
+    aw_setfocus(hWin, nxtbtn);
   */
   byte ondispatch = 1;
   
@@ -1582,7 +1577,6 @@ Value * AROMA_MENUBOX(const char * name, State * state, int argc, Expr * argv[])
     backbtn = imgbtn(hWin, nLeft, nY, nWidth, nHeight, aui_back_icon(), acfg()->text_back, 4, 5);
   }
   
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
   char propkey[64];
   
   //-- Populate Checkbox Items
@@ -2199,11 +2193,10 @@ Value * AROMA_SLIDER(const char * name, State * state, int argc, Expr * argv[]) 
   if ((aparse_backpos > 0) && (aparse_backpos > aparse_installpos)) {
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, aui_back_icon(), acfg()->text_back, 4, 5);
   }
-  imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
 
   _FREEARGS();
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
 
   byte ondispatch = 1;
   while (ondispatch) {
@@ -2482,10 +2475,9 @@ Value * AROMA_SUMMARY(const char * name, State * state, int argc, Expr * argv[])
   if ((aparse_backpos > 0) && (aparse_backpos > aparse_installpos)) {
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, aui_back_icon(), acfg()->text_back, 4, 5);
   }
-  imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-  ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+  ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
 
-  aw_show_ex(hWin, is_back_request, 0, menubtn);
+  aw_show_ex(hWin, is_back_request, 0, nxtbtn);
   byte ondispatch = 1;
   while (ondispatch) {
     dword msg = aw_dispatch(hWin);
@@ -2547,7 +2539,8 @@ Value * AROMA_LIVE_APPEARANCE(const char * name, State * state, int argc, Expr *
     { "dark",         "Material Dark",  "Deep Carbon Slate & Pixel Blue Accent" },
     { "light",        "Material Light", "Clean Daylight Surface & Crisp Dark Ink" },
     { "highcontrast", "High-Contrast",  "WCAG AAA Accessibility (Black, White & Yellow)" },
-    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" }
+    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" },
+    { "carbon",       "IBM Carbon",     "IBM Design Language (Gray 100, Blue 60 & Crisp Geometry)" }
   };
   static const struct { const char * id; const char * t; const char * d; } accents[] = {
     { "default", "Theme Default",    "Use the active theme's native highlight colors" },
@@ -2701,10 +2694,9 @@ Value * AROMA_LIVE_APPEARANCE(const char * name, State * state, int argc, Expr *
     if ((aparse_backpos > 0) && (aparse_backpos > aparse_installpos)) {
       imgbtn(hWin, nLeft, nY, nWidth, nHeight, aui_back_icon(), acfg()->text_back, 4, 5);
     }
-    imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
-    ACONTROLP menubtn = imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
+    ACONTROLP nxtbtn = imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), acfg()->text_next, 5, 6);
 
-    aw_show_ex(hWin, first_draw ? is_back_request : 4, 0, menubtn);
+    aw_show_ex(hWin, first_draw ? is_back_request : 4, 0, nxtbtn);
     first_draw = 0;
 
     byte ondispatch = 1;

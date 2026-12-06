@@ -9,6 +9,7 @@ static const char * aw_theme_display_name(const char * id) {
   if (strcmp(id, "light") == 0)        return "Material Light";
   if (strcmp(id, "highcontrast") == 0) return "High-Contrast";
   if (strcmp(id, "nord") == 0)         return "Nord Slate";
+  if (strcmp(id, "carbon") == 0)       return "IBM Carbon";
   return id;
 }
 
@@ -285,7 +286,8 @@ static byte aw_theme_dialog(AWINDOWP parent) {
     { "dark",         "Material Dark",  "Deep Carbon Slate & Pixel Blue Accent" },
     { "light",        "Material Light", "Clean Daylight Surface & Crisp Dark Ink" },
     { "highcontrast", "High-Contrast",  "WCAG AAA Accessibility (Black, White & Yellow)" },
-    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" }
+    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" },
+    { "carbon",       "IBM Carbon",     "IBM Design Language (Gray 100, Blue 60 & Crisp Geometry)" }
   };
 
   const char * avail_ids[10];
@@ -729,356 +731,561 @@ static void aw_presets_submenu(AWINDOWP parent) {
   }
 }
 
-byte aw_themes_submenu(AWINDOWP parent) {
+/* ---- Unified Android 16/17 Material 3 Settings Hub (replaces nested 3-Dot + Appearance lists) ---- */
+
+#define ASET_ACT_NONE       0
+#define ASET_ACT_CLOSE      1
+#define ASET_ACT_BRIGHTNESS 2
+#define ASET_ACT_SOUND      3
+#define ASET_ACT_HAPTICS    4
+#define ASET_ACT_ROTATE     5
+#define ASET_ACT_THEME      6
+#define ASET_ACT_ACCENT     7
+#define ASET_ACT_FONT       8
+#define ASET_ACT_UISCALE    9
+#define ASET_ACT_FONTSIZE   10
+#define ASET_ACT_TRANS      11
+#define ASET_ACT_ANF        12
+#define ASET_ACT_PRESETS    13
+#define ASET_ACT_LANG       14
+#define ASET_ACT_ABOUT      15
+#define ASET_ACT_QUIT       16
+
+typedef struct {
+  int   x, y, w, h;   /* Content-space coordinates (relative to scroll area origin) */
+  byte  kind;         /* 0=quick_tile, 1=section_hdr, 2=group_card_bg, 3=row */
+  byte  action;
+  byte  active;       /* 1 = accent-tinted ON state for quick tiles */
+  byte  danger;       /* 1 = red warning text (Quit) */
+  byte  divider;      /* 1 = draw hairline divider at bottom of row */
+  char  title[96];
+  char  sub[96];
+} ASET_ITEM;
+
+#define ASET_MAX_ITEMS 32
+
+static void aset_add_group_rows(ASET_ITEM * items, int * cnt, int x, int * y, int w,
+                                const char * sec_hdr,
+                                const char ** titles, const char ** subs,
+                                const byte * acts, const byte * dangers, int rcnt,
+                                int rowH, int pad) {
+  if (rcnt <= 0) return;
+  int hdrH = ag_fontheight(0) + (agdp() * 2);
+  if (*cnt < ASET_MAX_ITEMS) {
+    ASET_ITEM * h = &items[(*cnt)++];
+    memset(h, 0, sizeof(*h));
+    h->x = x + (agdp() * 2); h->y = *y; h->w = w - (agdp() * 4); h->h = hdrH;
+    h->kind = 1;
+    snprintf(h->title, sizeof(h->title), "%s", sec_hdr);
+  }
+  *y += hdrH + agdp();
+
+  int cardY = *y;
+  int cardH = rowH * rcnt;
+  if (*cnt < ASET_MAX_ITEMS) {
+    ASET_ITEM * bg = &items[(*cnt)++];
+    memset(bg, 0, sizeof(*bg));
+    bg->x = x; bg->y = cardY; bg->w = w; bg->h = cardH;
+    bg->kind = 2;
+  }
+
+  int i;
+  for (i = 0; i < rcnt && *cnt < ASET_MAX_ITEMS; i++) {
+    ASET_ITEM * r = &items[(*cnt)++];
+    memset(r, 0, sizeof(*r));
+    r->x = x; r->y = cardY + (i * rowH); r->w = w; r->h = rowH;
+    r->kind    = 3;
+    r->action  = acts[i];
+    r->danger  = dangers ? dangers[i] : 0;
+    r->divider = (i + 1 < rcnt) ? 1 : 0;
+    snprintf(r->title, sizeof(r->title), "%s", titles[i]);
+    snprintf(r->sub,   sizeof(r->sub),   "%s", subs[i]);
+  }
+  *y = cardY + cardH + pad;
+}
+
+static byte aw_android_settings_hub(AWINDOWP parent) {
   byte any_changed = 0;
-  byte keep_hub = 1;
+  byte keep_hub    = 1;
+  byte in_fm       = afm_is_active();
+  int  saved_scroll = 0;
 
   while (keep_hub) {
     CANVAS * tmpc = aw_muteparent(parent);
     on_dialog_window = 2;
-    ag_rectopa(agc(), 0, 0, agw(), agh(), AG_COLOR_BLACK, 180);
 
-    byte has_bl  = ani_brightness_available();
-    byte has_hap = ani_haptics_available();
-    byte has_snd = ani_audio_reprobe_now();
-    int opt_cnt  = 9 + (has_bl ? 1 : 0) + (has_hap ? 1 : 0);
-    byte use_2col = (agw() > agh() && agw() >= agdp() * 200) ? 1 : 0;
-    int row_cnt  = use_2col ? (((opt_cnt + 1) / 2) + 1) : (opt_cnt + 1);
-    int btnH   = agdp() * (use_2col ? 18 : 20);
-    int pad    = aui_is_m3() ? (agdp() * 5) : (agdp() * 2);
-    int topPad = aui_is_m3() ? (agdp() * 10) : (agdp() * 2);
-    int vpad   = aui_is_m3() ? (agdp() * 3) : (agdp() * 1);
-    int winH   = topPad + ((btnH + vpad) * row_cnt) + pad;
-    aw_clamp_sheet_layout(row_cnt, &topPad, &pad, &vpad, &btnH, &winH);
-    int winW   = use_2col ? aw_modal_width(agdp() * 8, 320) : aw_modal_width(0, 240);
-    int winX   = (agw() - winW) / 2;
-    int winY   = agh() - winH;
-    if (winY < 0) winY = 0;
-    int btnY   = winY + topPad;
-    int btnX   = winX + pad;
-    int btnW   = winW - (pad * 2);
-    int colGap = agdp() * 3;
-    int colW   = use_2col ? ((btnW - colGap) / 2) : btnW;
+    byte has_bl   = ani_brightness_available();
+    byte has_hap  = ani_haptics_available();
+    byte has_snd  = ani_audio_reprobe_now();
+    byte landscape = (agw() > agh() && agw() >= agdp() * 200) ? 1 : 0;
+    byte sharp_ui  = (acfg_var.btnroundsz <= 2) ? 1 : 0;
 
-    CANVAS alertbg;
-    ag_canvas(&alertbg, agw(), agh());
-    ag_draw(&alertbg, agc(), 0, 0);
-    aw_draw_bottom_sheet_bg(&alertbg, winX, winY, winW, winH);
+    int sbH    = aui_statusbar_height();
+    int pad    = agdp() * 4;
+    int colGap = agdp() * 4;
+    int cardR  = sharp_ui ? max(agdp(), 2) : (agdp() * 6);
+    int tileR  = sharp_ui ? max(agdp(), 2) : (agdp() * 4);
+    int grpR   = sharp_ui ? max(agdp(), 2) : (agdp() * 4);
 
-    char lbl_theme[96], lbl_accent[96], lbl_font[96], lbl_scale[96], lbl_fsize[96];
-    char lbl_tr[96], lbl_bl[96], lbl_hap[96], lbl_snd[96], lbl_rot[96], lbl_lang[96];
-    int cur_rot = ani_settings_get_touch_rot();
+    int winW   = aw_modal_width(pad, landscape ? 310 : 250);
+    int inW    = winW - (pad * 2);
+    int hdrH   = max(ag_fontheight(1) + ag_fontheight(0) + (agdp() * 5), agdp() * 20);
+    int tileH  = max((ag_fontheight(0) * 2) + (agdp() * 7), agdp() * 19);
+    int rowH   = max((ag_fontheight(0) * 2) + (agdp() * 6), agdp() * 17);
+
+    /* Prepare dynamic live value strings */
+    int cur_rot   = ani_settings_get_touch_rot();
     int cur_scale = ani_settings_get_ui_scale();
     int cur_fsize = ani_settings_get_font_scale();
     const char * cur_lang = ani_settings_get_lang();
-    const char * rot_name = (cur_rot == 90) ? "90 deg (Landscape)"
-                          : (cur_rot == 180) ? "180 deg (Inverted)"
-                          : (cur_rot == 270) ? "270 deg (Landscape R)"
-                          : "0 deg (Portrait)";
-    snprintf(lbl_theme,  sizeof(lbl_theme),  "%s: %s", ani_tr("appearance.theme", "Theme"), aw_theme_display_name(acfg_var.themename));
-    snprintf(lbl_accent, sizeof(lbl_accent), "%s: %s", ani_tr("appearance.accent", "Accent"), aw_accent_display_name(aui_get_user_accent()));
-    snprintf(lbl_font,   sizeof(lbl_font),   "%s: %s", ani_tr("appearance.font", "Font"), aw_font_display_name(aui_get_user_font()));
-    if (cur_scale == 100) {
-      snprintf(lbl_scale, sizeof(lbl_scale), "%s: Balanced (%ddp)", ani_tr("appearance.ui_scale", "UI Scale (DPI)"), agdp());
-    }
-    else {
-      snprintf(lbl_scale, sizeof(lbl_scale), "%s: %d%% (%ddp)", ani_tr("appearance.ui_scale", "UI Scale (DPI)"), cur_scale, agdp());
-    }
-    if (cur_fsize == 100) {
-      snprintf(lbl_fsize, sizeof(lbl_fsize), "%s: 100%%", ani_tr("appearance.font_size", "Font Size"));
-    }
-    else {
-      snprintf(lbl_fsize, sizeof(lbl_fsize), "%s: %d%%", ani_tr("appearance.font_size", "Font Size"), cur_fsize);
-    }
-    snprintf(lbl_tr,     sizeof(lbl_tr),     "%s: %s", ani_tr("appearance.transition", "Transition"), aw_transition_display_name(aui_get_user_transition()));
-    snprintf(lbl_bl,     sizeof(lbl_bl),     "%s: %d%%", ani_tr("appearance.brightness", "Brightness"), ani_brightness_get_pct());
-    snprintf(lbl_hap,    sizeof(lbl_hap),    "%s: %s", ani_tr("appearance.haptics", "Haptics"), ani_settings_get_haptics() ? "ON" : "OFF");
-    snprintf(lbl_snd,    sizeof(lbl_snd),    has_snd ? "%s: %s" : "%s: %s (No Card)",
-             ani_tr("appearance.sound_pack", "Sound Pack"), aw_sound_pack_display_name());
-    snprintf(lbl_rot,    sizeof(lbl_rot),    "%s: %s", ani_tr("appearance.rotation", "Rotation"), rot_name);
-    snprintf(lbl_lang,   sizeof(lbl_lang),   "%s: %s", ani_tr("appearance.language", "Language"),
-             (cur_lang && strcmp(cur_lang, "de") == 0) ? "Deutsch (DE)" : "English (EN)");
 
-    char * opt_lbls[14];
-    byte   opt_msgs[14];
-    int    oi = 0;
-    opt_lbls[oi] = lbl_theme;  opt_msgs[oi++] = 15;
-    opt_lbls[oi] = lbl_accent; opt_msgs[oi++] = 19;
-    opt_lbls[oi] = lbl_font;   opt_msgs[oi++] = 16;
-    opt_lbls[oi] = lbl_scale;  opt_msgs[oi++] = 24;
-    opt_lbls[oi] = lbl_fsize;  opt_msgs[oi++] = 25;
-    opt_lbls[oi] = lbl_tr;     opt_msgs[oi++] = 18;
+    char v_bl[48], v_snd[64], v_hap[32], v_rot[48];
+    char v_theme[64], v_accent[64], v_font[64], v_scale[64], v_fsize[48], v_trans[64], v_lang[48], v_about[64];
+
+    snprintf(v_bl, sizeof(v_bl), "%d%%", ani_brightness_get_pct());
+    snprintf(v_snd, sizeof(v_snd), has_snd ? "%s" : "%s (No Card)", aw_sound_pack_display_name());
+    snprintf(v_hap, sizeof(v_hap), "%s", ani_settings_get_haptics() ? "ON" : "OFF");
+    snprintf(v_rot, sizeof(v_rot), "%s",
+             (cur_rot == 90) ? "90 deg" : (cur_rot == 180) ? "180 deg" : (cur_rot == 270) ? "270 deg" : "0 deg");
+
+    snprintf(v_theme,  sizeof(v_theme),  "%s", aw_theme_display_name(acfg_var.themename));
+    snprintf(v_accent, sizeof(v_accent), "%s", aw_accent_display_name(aui_get_user_accent()));
+    snprintf(v_font,   sizeof(v_font),   "%s", aw_font_display_name(aui_get_user_font()));
+    if (cur_scale == 100) snprintf(v_scale, sizeof(v_scale), "Balanced (%ddp)", agdp());
+    else snprintf(v_scale, sizeof(v_scale), "%d%% (%ddp)", cur_scale, agdp());
+    if (cur_fsize == 100) snprintf(v_fsize, sizeof(v_fsize), "Balanced (100%%)");
+    else snprintf(v_fsize, sizeof(v_fsize), "%d%%", cur_fsize);
+    snprintf(v_trans,  sizeof(v_trans),  "%s", aw_transition_display_name(aui_get_user_transition()));
+    snprintf(v_lang,   sizeof(v_lang),   "%s", (cur_lang && strcmp(cur_lang, "de") == 0) ? "Deutsch (DE)" : "English (EN)");
+    snprintf(v_about,  sizeof(v_about),  "V%s  •  Display & Hardware Info", AROMA_VERSION);
+
+    /* Build layout items in content space */
+    ASET_ITEM items[ASET_MAX_ITEMS];
+    int item_cnt = 0;
+
+    int colW = landscape ? ((inW - colGap) / 2) : inW;
+    int lx = 0, ly = agdp() * 2;
+    int rx = landscape ? (colW + colGap) : 0;
+    int ry = agdp() * 2;
+
+    /* 2x2 Quick-Tiles Grid (top of left column in Landscape, top of sheet in Portrait) */
+    struct { const char * t; const char * s; byte act; byte on; } qtiles[4];
+    int qcnt = 0;
     if (has_bl) {
-      opt_lbls[oi] = lbl_bl;   opt_msgs[oi++] = 20;
+      qtiles[qcnt].t = ani_tr("appearance.brightness", "Brightness");
+      qtiles[qcnt].s = v_bl;
+      qtiles[qcnt].act = ASET_ACT_BRIGHTNESS;
+      qtiles[qcnt].on = 1;
+      qcnt++;
     }
+    qtiles[qcnt].t = ani_tr("appearance.sound_pack", "Sound");
+    qtiles[qcnt].s = v_snd;
+    qtiles[qcnt].act = ASET_ACT_SOUND;
+    qtiles[qcnt].on = ani_settings_get_sound() ? 1 : 0;
+    qcnt++;
     if (has_hap) {
-      opt_lbls[oi] = lbl_hap;  opt_msgs[oi++] = 21;
+      qtiles[qcnt].t = ani_tr("appearance.haptics", "Haptics");
+      qtiles[qcnt].s = v_hap;
+      qtiles[qcnt].act = ASET_ACT_HAPTICS;
+      qtiles[qcnt].on = ani_settings_get_haptics() ? 1 : 0;
+      qcnt++;
     }
-    opt_lbls[oi] = lbl_snd;    opt_msgs[oi++] = 22;
-    opt_lbls[oi] = lbl_rot;    opt_msgs[oi++] = 23;
-    opt_lbls[oi] = lbl_lang;   opt_msgs[oi++] = 26;
+    qtiles[qcnt].t = ani_tr("appearance.rotation", "Rotation");
+    qtiles[qcnt].s = v_rot;
+    qtiles[qcnt].act = ASET_ACT_ROTATE;
+    qtiles[qcnt].on = (cur_rot != 0) ? 1 : 0;
+    qcnt++;
 
-    AWINDOWP hWin = aw(&alertbg);
-    int bi;
-    for (bi = 0; bi < oi; bi++) {
-      int bx, by, bw;
-      if (use_2col) {
-        int r = bi / 2;
-        int c = bi % 2;
-        bx = btnX + (c * (colW + colGap));
-        by = btnY + ((btnH + vpad) * r);
-        bw = (bi == oi - 1 && (oi % 2) == 1) ? btnW : colW;
-      }
-      else {
-        bx = btnX;
-        by = btnY + ((btnH + vpad) * bi);
-        bw = btnW;
-      }
-      acbutton(hWin, bx, by, bw, btnH, opt_lbls[bi], 0, opt_msgs[bi]);
+    int qgap = agdp() * 2;
+    int qw   = (colW - qgap) / 2;
+    int qi;
+    for (qi = 0; qi < qcnt && item_cnt < ASET_MAX_ITEMS; qi++) {
+      int r = qi / 2;
+      int c = qi % 2;
+      ASET_ITEM * q = &items[item_cnt++];
+      memset(q, 0, sizeof(*q));
+      q->x = lx + c * (qw + qgap);
+      q->y = ly + r * (tileH + qgap);
+      q->w = (qi == qcnt - 1 && (qcnt % 2) == 1) ? colW : qw;
+      q->h = tileH;
+      q->kind   = 0;
+      q->action = qtiles[qi].act;
+      q->active = qtiles[qi].on;
+      snprintf(q->title, sizeof(q->title), "%s", qtiles[qi].t);
+      snprintf(q->sub,   sizeof(q->sub),   "%s", qtiles[qi].s);
     }
-    int doneRow = use_2col ? ((oi + 1) / 2) : oi;
-    ACONTROLP backbtn = acbutton(hWin, btnX, btnY + ((btnH + vpad) * doneRow), btnW, btnH, "Done", 0, 5);
-    int shX = (winX > 2) ? (winX - 2) : 0;
-    int shY = (winY > 2) ? (winY - 2) : 0;
-    int shW = (shX + winW + 4 <= agw()) ? (winW + 4) : (agw() - shX);
-    aw_show_ex2(hWin, 1, shX, shY, shW, agh() - shY, backbtn);
+    ly += ((qcnt + 1) / 2) * (tileH + qgap) + (agdp() * 2);
 
-    byte ondispatch = 1;
-    byte pick = 0;
-    while (ondispatch) {
-      dword msg = aw_dispatch(hWin);
-      switch (aw_gm(msg)) {
-        case 5:  ondispatch = 0; break;
-        case 7:  pick = 9; ondispatch = 0; break;
-        case 15: pick = 1; ondispatch = 0; break;
-        case 19: pick = 4; ondispatch = 0; break;
-        case 16: pick = 2; ondispatch = 0; break;
-        case 18: pick = 3; ondispatch = 0; break;
-        case 20: pick = 5; ondispatch = 0; break;
-        case 21: pick = 6; ondispatch = 0; break;
-        case 22: pick = 7; ondispatch = 0; break;
-        case 23: pick = 8; ondispatch = 0; break;
-        case 24: pick = 10; ondispatch = 0; break;
-        case 25: pick = 11; ondispatch = 0; break;
-        case 26: pick = 12; ondispatch = 0; break;
+    /* Section 1: APPEARANCE */
+    const char * app_t[6] = {
+      ani_tr("appearance.theme",      "Theme"),
+      ani_tr("appearance.accent",     "Accent Color"),
+      ani_tr("appearance.font",       "Font"),
+      ani_tr("appearance.ui_scale",   "UI Scale (DPI)"),
+      ani_tr("appearance.font_size",  "Font Size"),
+      ani_tr("appearance.transition", "Transitions")
+    };
+    const char * app_s[6] = { v_theme, v_accent, v_font, v_scale, v_fsize, v_trans };
+    const byte   app_a[6] = { ASET_ACT_THEME, ASET_ACT_ACCENT, ASET_ACT_FONT,
+                              ASET_ACT_UISCALE, ASET_ACT_FONTSIZE, ASET_ACT_TRANS };
+    if (landscape) {
+      aset_add_group_rows(items, &item_cnt, rx, &ry, colW,
+                          ani_tr("settings.sec_appearance", "APPEARANCE"),
+                          app_t, app_s, app_a, NULL, 6, rowH, pad);
+    }
+    else {
+      aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
+                          ani_tr("settings.sec_appearance", "APPEARANCE"),
+                          app_t, app_s, app_a, NULL, 6, rowH, pad);
+    }
+
+    /* Section 2: TOOLS & SYSTEM */
+    const char * tls_t[3];
+    const char * tls_s[3];
+    byte         tls_a[3];
+    int          tls_n = 0;
+    if (!in_fm) {
+      tls_t[tls_n] = ani_tr("menu.filemanager", "Filemanager & Rescue (ANF)");
+      tls_s[tls_n] = "Modules, Bootloop-Saver, 1-Tap Rollback";
+      tls_a[tls_n++] = ASET_ACT_ANF;
+
+      tls_t[tls_n] = ani_tr("menu.presets", "Presets (.anipreset)");
+      tls_s[tls_n] = "Save or load installer configuration";
+      tls_a[tls_n++] = ASET_ACT_PRESETS;
+    }
+    tls_t[tls_n] = ani_tr("appearance.language", "Language");
+    tls_s[tls_n] = v_lang;
+    tls_a[tls_n++] = ASET_ACT_LANG;
+
+    aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
+                        ani_tr("settings.sec_tools", "TOOLS & SYSTEM"),
+                        tls_t, tls_s, tls_a, NULL, tls_n, rowH, pad);
+
+    /* Section 3: INSTALLER */
+    const char * ins_t[2] = {
+      ani_tr("menu.about", "About AROMA-Next"),
+      ani_tr("menu.quit",  "Quit Installation")
+    };
+    const char * ins_s[2] = { v_about, "Exit cleanly to Android / Recovery" };
+    const byte   ins_a[2] = { ASET_ACT_ABOUT, ASET_ACT_QUIT };
+    const byte   ins_d[2] = { 0, 1 };
+    aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
+                        ani_tr("settings.sec_installer", "INSTALLER"),
+                        ins_t, ins_s, ins_a, ins_d, 2, rowH, agdp() * 2);
+
+    int contentH = landscape ? max(ly, ry) : ly;
+    int maxWinH  = agh() - sbH - (pad * 2);
+    int winH     = min(hdrH + contentH + (pad * 2), maxWinH);
+    if (winH < hdrH + agdp() * 32) winH = min(hdrH + agdp() * 32, maxWinH);
+    int winX     = (agw() - winW) / 2;
+    int winY     = sbH + ((agh() - sbH - winH) / 2);
+    if (winY < sbH + agdp() * 2) winY = sbH + agdp() * 2;
+
+    int vpX      = winX + pad;
+    int vpY      = winY + hdrH + agdp();
+    int vpW      = inW;
+    int vpH      = max(winH - hdrH - (pad + agdp()), agdp() * 20);
+    int maxScroll = max(contentH - vpH, 0);
+    if (saved_scroll > maxScroll) saved_scroll = maxScroll;
+    if (saved_scroll < 0) saved_scroll = 0;
+
+    /* Close pill button geometry in sticky header */
+    int clsSz = min(hdrH - (agdp() * 4), agdp() * 14);
+    if (clsSz < agdp() * 10) clsSz = agdp() * 10;
+    int clsX  = winX + winW - pad - clsSz;
+    int clsY  = winY + ((hdrH - clsSz) / 2);
+
+    /* Capture dimmed backdrop once */
+    CANVAS backdrop;
+    ag_canvas(&backdrop, agw(), agh());
+    ag_draw(&backdrop, agc(), 0, 0);
+    ag_rectopa(&backdrop, 0, 0, agw(), agh(), AG_COLOR_BLACK, 185);
+
+    /* Draw outer Settings Sheet card shell */
+    ag_roundgrad(&backdrop, winX - 1, winY - 1, winW + 2, winH + 2, acfg_var.border, acfg_var.border, cardR + 1);
+    ag_roundgrad(&backdrop, winX, winY, winW, winH, acfg_var.dialogbg, acfg_var.dialogbg, cardR);
+
+    /* Sticky Header */
+    char slot[16] = "";
+    aui_get_slot_suffix(slot, sizeof(slot));
+    char hdr_sub[96];
+    snprintf(hdr_sub, sizeof(hdr_sub), "AROMA-Next V%s%s%s",
+             AROMA_VERSION, slot[0] ? "  •  Slot " : "", slot);
+    ag_text(&backdrop, inW - clsSz - pad, winX + pad, winY + (agdp() * 3),
+            (char *) ani_tr("settings.title", "Settings"), acfg_var.dialogfg, 1);
+    ag_text(&backdrop, inW - clsSz - pad, winX + pad, winY + (agdp() * 3) + ag_fontheight(1) + agdp(),
+            hdr_sub, acfg_var.textfg_gray, 0);
+    ag_rect(&backdrop, winX + pad, winY + hdrH - 1, inW, 1,
+            ag_calculatealpha(acfg_var.dialogbg, acfg_var.border, 130));
+
+    /* Close 'X' pill button */
+    int clsR = sharp_ui ? max(agdp(), 2) : (clsSz / 2);
+    ag_roundgrad(&backdrop, clsX, clsY, clsSz, clsSz, acfg_var.border, acfg_var.border, clsR);
+    ag_roundgrad(&backdrop, clsX + 1, clsY + 1, clsSz - 2, clsSz - 2, acfg_var.controlbg, acfg_var.controlbg, max(clsR - 1, 1));
+    int xw = ag_txtwidth("X", 0);
+    int xh = ag_fontheight(0);
+    ag_text(&backdrop, clsSz, clsX + (clsSz - xw) / 2, clsY + (clsSz - xh) / 2, (char *) "X", acfg_var.controlfg, 0);
+
+    /* Render scrollable body onto offscreen content canvas (clean clipping!) */
+    CANVAS content_cv;
+    ag_canvas(&content_cv, vpW, max(contentH, vpH));
+
+    CANVAS frame;
+    ag_canvas(&frame, agw(), agh());
+
+    int pressed_idx = -1;
+    int drag_start_y = 0, drag_start_scroll = 0;
+    byte dragging = 0;
+    byte picked_action = ASET_ACT_NONE;
+    byte dirty = 1;
+
+    while (picked_action == ASET_ACT_NONE) {
+      if (dirty) {
+        /* Redraw content canvas */
+        ag_rect(&content_cv, 0, 0, content_cv.w, content_cv.h, acfg_var.dialogbg);
+        int i;
+        for (i = 0; i < item_cnt; i++) {
+          const ASET_ITEM * it = &items[i];
+          byte is_p = (i == pressed_idx) ? 1 : 0;
+
+          if (it->kind == 0) {
+            /* Quick-Settings Tile */
+            color bg, rim, tfg, sfg;
+            if (is_p) {
+              bg  = acfg_var.selectbg;
+              rim = acfg_var.selectbg;
+              tfg = acfg_var.selectfg;
+              sfg = acfg_var.selectfg;
+            }
+            else if (it->active) {
+              bg  = ag_calculatealpha(acfg_var.controlbg, acfg_var.selectbg, 50);
+              rim = ag_calculatealpha(acfg_var.border, acfg_var.selectbg, 140);
+              tfg = acfg_var.controlfg;
+              sfg = acfg_var.selectbg;
+            }
+            else {
+              bg  = acfg_var.controlbg;
+              rim = acfg_var.border;
+              tfg = acfg_var.controlfg;
+              sfg = acfg_var.textfg_gray;
+            }
+            ag_roundgrad(&content_cv, it->x, it->y, it->w, it->h, rim, rim, tileR);
+            ag_roundgrad(&content_cv, it->x + 1, it->y + 1, it->w - 2, it->h - 2, bg, bg, max(tileR - 1, 1));
+            int tx = it->x + (agdp() * 3);
+            int tw = max(it->w - (agdp() * 6), agdp() * 10);
+            int ty = it->y + ((it->h - (ag_fontheight(0) * 2 + agdp())) / 2);
+            ag_text(&content_cv, tw, tx, ty, (char *) it->title, tfg, 0);
+            ag_text(&content_cv, tw, tx, ty + ag_fontheight(0) + agdp(), (char *) it->sub, sfg, 0);
+          }
+          else if (it->kind == 1) {
+            /* Section Header (Android accent uppercase label) */
+            ag_text(&content_cv, it->w, it->x, it->y + agdp(), (char *) it->title, acfg_var.selectbg, 0);
+          }
+          else if (it->kind == 2) {
+            /* Grouped Card Container */
+            ag_roundgrad(&content_cv, it->x, it->y, it->w, it->h, acfg_var.border, acfg_var.border, grpR);
+            ag_roundgrad(&content_cv, it->x + 1, it->y + 1, it->w - 2, it->h - 2,
+                         acfg_var.controlbg, acfg_var.controlbg, max(grpR - 1, 1));
+          }
+          else if (it->kind == 3) {
+            /* Settings Row inside Grouped Card */
+            if (is_p) {
+              color hi = ag_calculatealpha(acfg_var.controlbg, acfg_var.selectbg, 65);
+              ag_roundgrad(&content_cv, it->x + 2, it->y + 2, it->w - 4, it->h - 4, hi, hi, max(grpR - 2, 1));
+            }
+            int rx0 = it->x + (agdp() * 4);
+            int chevW = ag_txtwidth(">", 0);
+            int txtW = max(it->w - (agdp() * 10) - chevW, agdp() * 20);
+            int ry0 = it->y + ((it->h - (ag_fontheight(0) * 2 + agdp())) / 2);
+            color tcol = it->danger ? ag_rgb(239, 83, 80) : acfg_var.controlfg;
+            color scol = it->danger ? ag_calculatealpha(ag_rgb(239, 83, 80), acfg_var.textfg_gray, 110) : acfg_var.textfg_gray;
+            ag_text(&content_cv, txtW, rx0, ry0, (char *) it->title, tcol, 0);
+            ag_text(&content_cv, txtW, rx0, ry0 + ag_fontheight(0) + agdp(), (char *) it->sub, scol, 0);
+            ag_text(&content_cv, chevW + agdp(), it->x + it->w - (agdp() * 4) - chevW,
+                    it->y + ((it->h - ag_fontheight(0)) / 2), (char *) ">",
+                    it->danger ? tcol : acfg_var.textfg_gray, 0);
+            if (it->divider) {
+              ag_rect(&content_cv, it->x + (agdp() * 4), it->y + it->h - 1, it->w - (agdp() * 8), 1,
+                      ag_calculatealpha(acfg_var.controlbg, acfg_var.border, 120));
+            }
+          }
+        }
+
+        /* Composite backdrop + scrolled viewport + slim scrollbar indicator */
+        ag_draw(&frame, &backdrop, 0, 0);
+        ag_draw_ex(&frame, &content_cv, vpX, vpY, 0, saved_scroll, vpW, vpH);
+        if (maxScroll > 0) {
+          int sbW = max(agdp() / 2, 3);
+          int sbX = winX + winW - (agdp() * 2);
+          int thH = max((vpH * vpH) / max(contentH, 1), agdp() * 8);
+          int thY = vpY + ((saved_scroll * (vpH - thH)) / maxScroll);
+          ag_roundgrad(&frame, sbX, thY, sbW, thH, acfg_var.selectbg, acfg_var.selectbg, sbW / 2);
+        }
+        ag_draw(NULL, &frame, 0, 0);
+        ag_sync();
+        dirty = 0;
+      }
+
+      ATEV atev;
+      int act = atouch_wait(&atev);
+      switch (act) {
+        case ATEV_BACK:
+          if (!atev.d) {
+            ani_audio_play("back");
+            picked_action = ASET_ACT_CLOSE;
+          }
+          break;
+
+        case ATEV_MOUSEDN: {
+          dragging = 0;
+          pressed_idx = -1;
+          drag_start_y = atev.y;
+          drag_start_scroll = saved_scroll;
+
+          /* Outside modal sheet or on Close 'X' pill */
+          if (atev.x < winX || atev.x > winX + winW || atev.y < winY || atev.y > winY + winH) {
+            ani_audio_play("back");
+            picked_action = ASET_ACT_CLOSE;
+            break;
+          }
+          int tol = agdp() * 3;
+          if (atev.x >= clsX - tol && atev.x <= clsX + clsSz + tol &&
+              atev.y >= clsY - tol && atev.y <= clsY + clsSz + tol) {
+            vibrate(14);
+            ani_audio_play("back");
+            picked_action = ASET_ACT_CLOSE;
+            break;
+          }
+          if (atev.x >= vpX && atev.x < vpX + vpW && atev.y >= vpY && atev.y < vpY + vpH) {
+            int cx = atev.x - vpX;
+            int cy = (atev.y - vpY) + saved_scroll;
+            int i;
+            for (i = item_cnt - 1; i >= 0; i--) {
+              if (items[i].action == ASET_ACT_NONE) continue;
+              if (cx >= items[i].x && cx < items[i].x + items[i].w &&
+                  cy >= items[i].y && cy < items[i].y + items[i].h) {
+                pressed_idx = i;
+                vibrate(14);
+                dirty = 1;
+                break;
+              }
+            }
+          }
+        } break;
+
+        case ATEV_MOUSEMV: {
+          int dy = atev.y - drag_start_y;
+          if (!dragging && maxScroll > 0 && abs(dy) > agdp() * 2) {
+            dragging = 1;
+            pressed_idx = -1;
+          }
+          if (dragging) {
+            int ns = drag_start_scroll - dy;
+            if (ns < 0) ns = 0;
+            if (ns > maxScroll) ns = maxScroll;
+            if (ns != saved_scroll) {
+              saved_scroll = ns;
+              dirty = 1;
+            }
+          }
+        } break;
+
+        case ATEV_MOUSEUP: {
+          if (!dragging && pressed_idx >= 0 && pressed_idx < item_cnt) {
+            picked_action = items[pressed_idx].action;
+            ani_audio_play("tap");
+          }
+          pressed_idx = -1;
+          dragging = 0;
+          if (picked_action == ASET_ACT_NONE) dirty = 1;
+        } break;
       }
     }
 
-    aw_destroy(hWin);
-    ag_ccanvas(&alertbg);
+    ag_ccanvas(&frame);
+    ag_ccanvas(&content_cv);
+    ag_ccanvas(&backdrop);
     on_dialog_window = 0;
     aw_unmuteparent(parent, tmpc);
 
-    if (pick == 1) {
-      if (aw_theme_dialog(parent)) any_changed = 1;
-    }
-    else if (pick == 4) {
-      if (aw_accent_dialog(parent)) any_changed = 1;
-    }
-    else if (pick == 2) {
-      if (aw_font_dialog(parent)) any_changed = 1;
-    }
-    else if (pick == 10) {
-      if (aw_ui_scale_dialog(parent)) {
+    switch (picked_action) {
+      case ASET_ACT_CLOSE:
+        keep_hub = 0;
+        break;
+      case ASET_ACT_THEME:
+        if (aw_theme_dialog(parent)) any_changed = 1;
+        break;
+      case ASET_ACT_ACCENT:
+        if (aw_accent_dialog(parent)) any_changed = 1;
+        break;
+      case ASET_ACT_FONT:
+        if (aw_font_dialog(parent)) any_changed = 1;
+        break;
+      case ASET_ACT_UISCALE:
+        if (aw_ui_scale_dialog(parent)) {
+          any_changed = 1;
+          aw_reopen_appearance = 1;
+          keep_hub = 0;
+        }
+        break;
+      case ASET_ACT_FONTSIZE:
+        if (aw_font_scale_dialog(parent)) {
+          any_changed = 1;
+          aw_reopen_appearance = 1;
+          keep_hub = 0;
+        }
+        break;
+      case ASET_ACT_TRANS:
+        aw_transition_dialog(parent);
+        break;
+      case ASET_ACT_BRIGHTNESS:
+        aw_brightness_dialog(parent);
+        break;
+      case ASET_ACT_SOUND:
+        aw_sound_pack_dialog(parent);
+        break;
+      case ASET_ACT_HAPTICS: {
+        byte next = ani_settings_get_haptics() ? 0 : 1;
+        ani_settings_set_haptics(next);
+        if (next) vibrate(15);
+      } break;
+      case ASET_ACT_ROTATE:
+        ani_settings_cycle_touch_rot();
+        vibrate(15);
         any_changed = 1;
         aw_reopen_appearance = 1;
         keep_hub = 0;
-      }
-    }
-    else if (pick == 11) {
-      if (aw_font_scale_dialog(parent)) {
+        break;
+      case ASET_ACT_LANG: {
+        const char * cur = ani_settings_get_lang();
+        ani_settings_set_lang((cur && strcmp(cur, "de") == 0) ? "en" : "de");
+        vibrate(15);
         any_changed = 1;
-        aw_reopen_appearance = 1;
-        keep_hub = 0;
-      }
-    }
-    else if (pick == 3) {
-      aw_transition_dialog(parent);
-    }
-    else if (pick == 5) {
-      aw_brightness_dialog(parent);
-    }
-    else if (pick == 6) {
-      byte next = ani_settings_get_haptics() ? 0 : 1;
-      ani_settings_set_haptics(next);
-      if (next) vibrate(15);
-    }
-    else if (pick == 7) {
-      aw_sound_pack_dialog(parent);
-    }
-    else if (pick == 8) {
-      ani_settings_cycle_touch_rot();
-      vibrate(15);
-      ani_audio_play("tap");
-      any_changed = 1;
-      aw_reopen_appearance = 1;
-      keep_hub = 0; /* Redraw active screen in new orientation and keep Appearance Hub open! */
-    }
-    else if (pick == 12) {
-      const char * cur = ani_settings_get_lang();
-      ani_settings_set_lang((cur && strcmp(cur, "de") == 0) ? "en" : "de");
-      vibrate(15);
-      ani_audio_play("tap");
-      any_changed = 1;
-    }
-    else if (pick == 9) {
-      any_changed = 1;
-      aw_reopen_appearance = 1;
-      keep_hub = 0;
-    }
-    else {
-      keep_hub = 0;
+      } break;
+      case ASET_ACT_ANF:
+        afm_run(parent, NULL);
+        return 3;
+      case ASET_ACT_PRESETS:
+        aw_presets_submenu(parent);
+        return 3;
+      case ASET_ACT_ABOUT:
+        aw_about_dialog(parent);
+        break;
+      case ASET_ACT_QUIT:
+        if (aw_confirm(parent, AROMA_NAME " " AROMA_VERSION, acfg_var.text_quit_msg, "@alert", NULL, NULL)) {
+          return 2;
+        }
+        break;
     }
   }
+
   return any_changed ? 3 : 0;
 }
 
+byte aw_themes_submenu(AWINDOWP parent) {
+  return aw_android_settings_hub(parent);
+}
+
 byte aw_showmenu(AWINDOWP parent) {
-  CANVAS * tmpc = aw_muteparent(parent);
-  //-- Set Mask
-  on_dialog_window = 2;
-  ag_rectopa(agc(),   0, 0, agw(), agh(), AG_COLOR_BLACK, 180);
-  byte in_fm = afm_is_active();
-  int opt_cnt = in_fm ? 3 : 5;
-  byte use_2col = (agw() > agh() && agw() >= agdp() * 200) ? 1 : 0;
-  int row_cnt = use_2col ? (((opt_cnt + 1) / 2) + 1) : (opt_cnt + 1);
-  int btnH   = agdp() * 20;
-  int pad    = aui_is_m3() ? (agdp() * 5) : (agdp() * 2);
-  int topPad = aui_is_m3() ? (agdp() * 10) : (agdp() * 2);
-  int vpad   = aui_is_m3() ? (agdp() * 3) : (agdp() * 1);
-  int winH   = topPad + ((btnH + vpad) * row_cnt) + pad;
-  aw_clamp_sheet_layout(row_cnt, &topPad, &pad, &vpad, &btnH, &winH);
-  int winW   = use_2col ? aw_modal_width(agdp() * 8, 300) : aw_modal_width(0, 240);
-  int winX   = (agw() - winW) / 2;
-  int winY   = agh() - winH;
-  if (winY < 0) winY = 0;
-  int btnY   = winY + topPad;
-  int btnX   = winX + pad;
-  int btnW   = winW - (pad * 2);
-  int colGap = agdp() * 3;
-  int colW   = use_2col ? ((btnW - colGap) / 2) : btnW;
-  //-- Initializing Canvas
-  CANVAS alertbg;
-  ag_canvas(&alertbg, agw(), agh());
-  ag_draw(&alertbg, agc(), 0, 0);
-  //-- Draw Window Background (Material 3 Modal Bottom Sheet on AMOLED)
-  aw_draw_bottom_sheet_bg(&alertbg, winX, winY, winW, winH);
-  //-- Create Window (Top -> Bottom: About, Appearance, Presets, Filemanager, Exit, Back)
-  char * mlbls[6];
-  byte   mmsgs[6];
-  int    mi = 0;
-  mlbls[mi] = (char *) ani_tr("menu.about", acfg_var.text_about); mmsgs[mi++] = 11;
-  mlbls[mi] = (char *) ani_tr("menu.appearance", "Appearance");   mmsgs[mi++] = 15;
-  if (!in_fm) {
-    mlbls[mi] = (char *) ani_tr("menu.presets", "Presets (.anipreset)"); mmsgs[mi++] = 18;
-    mlbls[mi] = (char *) ani_tr("menu.filemanager", "Filemanager");      mmsgs[mi++] = 17;
-  }
-  mlbls[mi] = (char *) ani_tr("menu.quit", "Exit");               mmsgs[mi++] = 14;
-  AWINDOWP hWin   = aw(&alertbg);
-  int bi;
-  for (bi = 0; bi < mi; bi++) {
-    int bx, by, bw;
-    if (use_2col) {
-      int r = bi / 2;
-      int c = bi % 2;
-      bx = btnX + (c * (colW + colGap));
-      by = btnY + ((btnH + vpad) * r);
-      bw = (bi == mi - 1 && (mi % 2) == 1) ? btnW : colW;
-    }
-    else {
-      bx = btnX;
-      by = btnY + ((btnH + vpad) * bi);
-      bw = btnW;
-    }
-    acbutton(hWin, bx, by, bw, btnH, mlbls[bi], 0, mmsgs[bi]);
-  }
-  int backRow = use_2col ? ((mi + 1) / 2) : mi;
-  ACONTROLP backbtn = acbutton(hWin, btnX, btnY + ((btnH + vpad) * backRow), btnW, btnH, acfg_var.text_back, 0, 5);
-  /* Focus Back button subtly instead of screaming highlight on About */
-  int mshX = (winX > 2) ? (winX - 2) : 0;
-  int mshY = (winY > 2) ? (winY - 2) : 0;
-  int mshW = (mshX + winW + 4 <= agw()) ? (winW + 4) : (agw() - mshX);
-  aw_show_ex2(hWin, 1, mshX, mshY, mshW, agh() - mshY, backbtn);
-  byte ondispatch = 1;
-  byte res        = 0;
-  
-  while (ondispatch) {
-    dword msg = aw_dispatch(hWin);
-    
-    switch (aw_gm(msg)) {
-      case 5:
-        ondispatch = 0;
-        break;
-        
-      case 11:
-        res = 1;
-        ondispatch = 0;
-        break;
-        
-      case 12:
-        res = 2;
-        ondispatch = 0;
-        break;
-        
-      case 13:
-        res = 3;
-        ondispatch = 0;
-        break;
-        
-      case 14:
-        res = 4;
-        ondispatch = 0;
-        break;
-        
-      case 15:
-        res = 5;
-        ondispatch = 0;
-        break;
-
-      case 17:
-        res = 7;
-        ondispatch = 0;
-        break;
-
-      case 18:
-        res = 8;
-        ondispatch = 0;
-        break;
-    }
-  }
-  
-  aw_destroy(hWin);
-  ag_ccanvas(&alertbg);
-  on_dialog_window = 0;
-  aw_unmuteparent(parent, tmpc);
-  
-  if (res == 1) {
-    aw_about_dialog(parent);
-  }
-  else if (res == 2) {
-    aw_help_dialog(parent);
-  }
-  else if (res == 3) {
-    aw_calibtools(parent);
-  }
-  else if (res == 4) {
-    byte res = aw_confirm(parent, AROMA_NAME " " AROMA_VERSION, acfg_var.text_quit_msg, "@alert", NULL, NULL);
-    
-    if (res) {
-      return 2;
-    }
-  }
-  else if (res == 5) {
-    return aw_themes_submenu(parent);
-  }
-  else if (res == 7) {
-    afm_run(parent, NULL);
-    return 3;
-  }
-  else if (res == 8) {
-    aw_presets_submenu(parent);
-    return 3;
-  }
-  
-  return 0;
+  return aw_android_settings_hub(parent);
 }

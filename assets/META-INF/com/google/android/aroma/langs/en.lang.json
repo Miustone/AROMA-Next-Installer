@@ -39,6 +39,12 @@
     "preflight": {
       "title": "Preflight & Safety Guard"
     },
+    "settings": {
+      "title": "Settings",
+      "sec_appearance": "APPEARANCE",
+      "sec_tools": "TOOLS & SYSTEM",
+      "sec_installer": "INSTALLER"
+    },
     "install": {
       "save_logs": "Save Logs",
       "hide_log": "Hide Log",

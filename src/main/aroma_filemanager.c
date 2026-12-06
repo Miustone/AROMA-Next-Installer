@@ -152,6 +152,7 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
       ag_textf(&bg, titW, (agw() - titW) / 2 + 1, sbH + pad + 1, title, acfg()->titlebg_g, 1);
     }
     ag_text(&bg, titW, (agw() - titW) / 2, sbH + pad, title, acfg()->titlefg, 1);
+    aui_draw_top_gear(&bg);
 
     /* Top Tab Grid: align outer edges with card margin (agdp() * 4) on Material 3 */
     int sideM = m3 ? (agdp() * 4) : pad;
@@ -361,8 +362,7 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
     int nY      = agh() - navH;
     imgbtn(hWin, nLeft, nY, nWidth, nHeight, aui_back_icon(),
            (view_mode == AFM_VIEW_FILES && strcmp(cur_path, "/") != 0) ? "Up" : acfg()->text_back, 4, 5);
-    imgbtn(hWin, nLeft + nWidth, nY, nHeight, nHeight, aui_menu_icon(), NULL, 4, 200);
-    imgbtn(hWin, nLeft + nWidth + nHeight, nY, nWidth, nHeight, aui_next_icon(), "Exit", 5, 4);
+    imgbtn(hWin, nLeft + nWidth + aui_nav_gap(), nY, nWidth, nHeight, aui_next_icon(), "Exit", 5, 4);
 
     aw_show_ex(hWin, first_draw ? 5 : 4, 0, active_tab_btn);
     first_draw = 0;

@@ -92,7 +92,9 @@ void acbutton_ondraw(void * x) {
   int by = ctl->y;
   int bw = ctl->w;
   int bh = ctl->h;
-  int pill_r = min(bh / 2, agdp() * 12);
+  int pill_r = (acfg()->btnroundsz <= 2)
+                 ? max(acfg()->btnroundsz * agdp() / 2, 1)
+                 : min(bh / 2, agdp() * 12);
 
   /* Restore crisp window background behind rounded pill corners */
   if (ctl->win->bg != NULL) {

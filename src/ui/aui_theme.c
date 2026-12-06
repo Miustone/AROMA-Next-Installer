@@ -21,6 +21,7 @@
  *
  */
 
+#include <math.h>
 #include "aui_internal.h"
 
 
@@ -701,6 +702,86 @@ byte aroma_theme_update() {
   aui_apply_accent_colors();
   return 1;
 }
+/* Persistent Top-Bar Settings Gear (Vector-rendered, razor-sharp at any DPI / UI-Scale) */
+static int aui_top_cap_h(void) {
+  int h = ag_fontheight(1) + (agdp() * 6);
+  if (h < agdp() * 18) h = agdp() * 18;
+  return h;
+}
+
+static void aui_gear_rect(int * gx, int * gy, int * gw, int * gh) {
+  int sbH  = aui_statusbar_height();
+  int capH = aui_top_cap_h();
+  int sz   = min(capH - (agdp() * 2), agdp() * 16);
+  if (sz < agdp() * 12) sz = agdp() * 12;
+  int padR = agdp() * 4;
+  *gw = sz;
+  *gh = sz;
+  *gx = agw() - padR - sz;
+  *gy = sbH + ((capH - sz) / 2);
+}
+
+void aui_draw_top_gear(CANVAS * cv) {
+  if (!cv) return;
+  int gx, gy, gw, gh;
+  aui_gear_rect(&gx, &gy, &gw, &gh);
+
+  /* Tonal container (crisp square for IBM Carbon, circular pill for Material 3) */
+  int r = (acfg()->btnroundsz <= 2) ? max(acfg()->btnroundsz * agdp() / 2, 1) : (gh / 2);
+  color bg  = ag_calculatealpha(acfg()->titlebg, acfg()->controlbg, 150);
+  color rim = ag_calculatealpha(acfg()->titlebg, acfg()->border, 150);
+  ag_roundgrad(cv, gx, gy, gw, gh, rim, rim, r);
+  if (gw > 2 && gh > 2) {
+    ag_roundgrad(cv, gx + 1, gy + 1, gw - 2, gh - 2, bg, bg, max(r - 1, 1));
+  }
+
+  /* Procedural 8-tooth vector gear centered in (cx, cy) */
+  int cx = gx + (gw / 2);
+  int cy = gy + (gh / 2);
+  float outerR     = (float) gw * 0.31f;
+  float midR       = (float) gw * 0.23f;
+  float holeR      = (float) gw * 0.105f;
+  float toothHalfW = (float) gw * 0.055f;
+  color fg = acfg()->titlefg;
+
+  int rad = (int)(outerR + 2.0f);
+  int dy, dx;
+  for (dy = -rad; dy <= rad; dy++) {
+    for (dx = -rad; dx <= rad; dx++) {
+      float d = sqrtf((float)(dx * dx + dy * dy));
+      if (d < holeR) continue;
+      byte inside = 0;
+      if (d <= midR) {
+        inside = 1;
+      }
+      else if (d <= outerR) {
+        float ax = fabsf((float) dx);
+        float ay = fabsf((float) dy);
+        float d_ortho = (ax < ay) ? ax : ay;
+        float d_diag  = fabsf(ax - ay) * 0.70710678f;
+        if (d_ortho <= toothHalfW || d_diag <= toothHalfW) {
+          inside = 1;
+        }
+      }
+      if (inside) {
+        ag_setpixel(cv, cx + dx, cy + dy, fg);
+      }
+    }
+  }
+}
+
+byte aui_gear_hit(int x, int y) {
+  int gx, gy, gw, gh;
+  aui_gear_rect(&gx, &gy, &gw, &gh);
+  int tol = agdp() * 4;
+  return (x >= gx - tol && x <= gx + gw + tol &&
+          y >= gy - tol && y <= gy + gh + tol) ? 1 : 0;
+}
+
+int aui_nav_gap(void) {
+  return agdp() * 4;
+}
+
 //*
 //* Redraw Window Background
 //*
@@ -731,8 +812,7 @@ void aui_redraw() {
   aui_menu_icon();
   ag_blank(&aui_bg);
   int sbH   = aui_statusbar_height();
-  int elmP  = agdp() * 2;
-  int capH  = ag_fontheight(1) + (elmP * 2);
+  int capH  = aui_top_cap_h();
   aui_minY  = sbH + capH;
   ag_rect(&aui_bg, 0, 0, agw(), agh(), acfg()->winbg);
   
@@ -764,13 +844,19 @@ void aui_setbg(char * titlev) {
   snprintf(title, 64, "%s", titlev);
   aui_redraw();
   int sbH   = aui_statusbar_height();
-  int elmP  = agdp() * 2;
+  int capH  = aui_top_cap_h();
+  int titY  = sbH + ((capH - ag_fontheight(1)) / 2);
+  int gearReserve = capH + (agdp() * 6);
+  int maxTitW = max(agw() - (gearReserve * 2), agdp() * 40);
   int titW  = ag_txtwidth(title, 1);
+  int drawW = min(titW + (agdp() * 2), maxTitW);
+  int titX  = (titW <= maxTitW) ? ((agw() - titW) / 2) : (agdp() * 4);
   ag_draw(&aui_win_bg, &aui_bg, 0, 0);
   /* Refresh live clock & battery on every screen transition */
   aui_draw_statusbar(&aui_win_bg, sbH);
-  ag_textf(&aui_win_bg, titW + (agdp() * 2), ((agw() / 2) - (titW / 2)) + 1, sbH + elmP + 1, title, acfg()->titlebg_g, 1);
-  ag_text(&aui_win_bg, titW + (agdp() * 2), (agw() / 2) - (titW / 2), sbH + elmP, title, acfg()->titlefg, 1);
+  ag_textf(&aui_win_bg, drawW, titX + 1, titY + 1, title, acfg()->titlebg_g, 1);
+  ag_text(&aui_win_bg, drawW, titX, titY, title, acfg()->titlefg, 1);
+  aui_draw_top_gear(&aui_win_bg);
 }
 
 //*
@@ -788,13 +874,14 @@ void aui_drawnav(CANVAS * bg, int x, int y, int w, int h) {
 }
 
 void aui_calc_nav_geom(int nav_h, int * left_x, int * btn_w) {
-  /* Align bottom bar with page card edges */
-  int nPad = agdp() * 2;
+  (void) nav_h;
+  /* Clean 2-button bottom bar (Back | gap | Next) aligned with page card margins */
+  int nPad = agdp() * 4;
+  int gap  = aui_nav_gap();
   int span = agw() - (nPad * 2);
-  int bw = (span - nav_h) / 2;
+  int bw   = (span - gap) / 2;
   if (bw < 0) bw = 0;
-  int total = (bw * 2) + nav_h;
-  *left_x = (agw() - total) / 2;
+  *left_x = nPad;
   *btn_w  = bw;
 }
 

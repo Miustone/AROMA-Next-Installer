@@ -1,0 +1,39 @@
+# IBM Design Language — Carbon v11 (Gray 100 Dark + IBM Blue 60)
+# Signature crisp architectural geometry (1dp corners), layered Gray 100/90/80 surfaces & #0F62FE accent.
+color.winbg           = #161616
+color.winbg_g         = #161616
+color.winfg           = #F4F4F4
+color.winfg_gray      = #C6C6C6
+color.dialogbg        = #262626
+color.dialogbg_g      = #262626
+color.dialogfg        = #F4F4F4
+color.textbg          = #161616
+color.textfg          = #F4F4F4
+color.textfg_gray     = #C6C6C6
+color.controlbg       = #393939
+color.controlbg_g     = #393939
+color.controlfg       = #F4F4F4
+color.selectbg        = #0F62FE
+color.selectbg_g      = #0043CE
+color.selectfg        = #FFFFFF
+color.titlebg         = #161616
+color.titlebg_g       = #161616
+color.titlefg         = #F4F4F4
+color.dlgtitlebg      = #262626
+color.dlgtitlebg_g    = #262626
+color.dlgtitlefg      = #F4F4F4
+color.scrollbar       = #0F62FE
+color.navbg           = #161616
+color.navbg_g         = #161616
+color.border          = #525252
+color.border_g        = #525252
+color.progressglow    = #4589FF
+
+config.roundsize             = 1
+config.button_roundsize      = 1
+config.window_roundsize      = 0
+config.transition_frame      = 5
+
+info.themename        = carbon
+info.description      = IBM Design Language (Carbon Gray 100 & IBM Blue 60)
+info.author           = Miustone
