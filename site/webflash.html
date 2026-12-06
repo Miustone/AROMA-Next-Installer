@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="g100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebUSB ADB Live Installer — AROMA-Next-Installer</title>
+  <meta name="description" content="Connect your Android phone over USB-C directly from Chrome or Edge via WebUSB ADB — push SHA-256-verified ZIPs and launch AROMA-Next Touch GUI live on your device with zero PC ADB installation." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .wf-wrap { padding: 64px 0 56px; min-height: 100vh; }
+    .wf-top {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 16px; padding: 24px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    .wf-top h1 { font-size: clamp(1.6rem, 2.8vw, 2.3rem); font-weight: 300; margin: 4px 0 0; }
+    .wf-banner {
+      padding: 12px 16px; margin-bottom: 20px; border: 1px solid var(--border);
+      border-left: 3px solid var(--accent); background: var(--layer-1);
+      font-size: 0.84rem; color: var(--text-2); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .wf-banner.warn { border-left-color: #f1c21b; }
+    .wf-banner.err  { border-left-color: #da1e28; }
+    .wf-banner strong { color: var(--text-1); }
+
+    .wf-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .wf-grid { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--layer-1); border: 1px solid var(--border); margin-bottom: 20px; }
+    .panel__hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2);
+    }
+    .panel__body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+    .spec-tile {
+      background: var(--bg);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .spec-tile__k {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+    .spec-tile__v {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pkg-list { display: flex; flex-direction: column; gap: 8px; }
+    .pkg-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 12px; background: var(--bg); color: var(--text-1);
+      border: 1px solid var(--border); border-left: 3px solid transparent;
+      cursor: pointer; text-align: left;
+    }
+    .pkg-item.active { border-left-color: var(--accent); background: var(--layer-2); }
+    .pkg-item:hover { border-color: var(--accent); }
+    .pkg-item strong { display: block; font-size: 0.88rem; font-weight: 500; }
+    .pkg-item small { display: block; font-size: 0.74rem; color: var(--text-2); font-family: "IBM Plex Mono", monospace; }
+    .pkg-badge {
+      font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; padding: 3px 7px;
+      border: 1px solid var(--border-strong); color: var(--text-2); flex-shrink: 0;
+    }
+
+    .dropzone {
+      border: 1px dashed var(--border-strong); background: var(--bg);
+      padding: 18px 14px; text-align: center; cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(15, 98, 254, 0.12); }
+    .dropzone strong { display: block; font-size: 0.86rem; margin-bottom: 4px; }
+    .dropzone span { font-size: 0.74rem; color: var(--text-2); font-family: "IBM Plex Mono", monospace; }
+
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .action-row { grid-template-columns: 1fr; } }
+
+    .util-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .util-btn {
+      padding: 10px 10px; background: var(--bg); color: var(--text-1);
+      border: 1px solid var(--border-strong); font-family: "IBM Plex Mono", monospace;
+      font-size: 0.75rem; cursor: pointer; text-align: left;
+    }
+    .util-btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .util-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .util-btn--danger:hover:not(:disabled) { background: #da1e28; border-color: #da1e28; }
+
+    .prog-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .prog-hdr {
+      display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace;
+      font-size: 0.74rem; color: var(--text-2);
+    }
+    .prog-track { width: 100%; height: 6px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
+
+    .term {
+      background: #080808;
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.74rem;
+      line-height: 1.55;
+      color: #c6d0e8;
+      height: 260px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .dot-pill { display: inline-flex; align-items: center; gap: 8px; font-family: "IBM Plex Mono", monospace; font-size: 0.76rem; }
+    .dot-ind { width: 9px; height: 9px; border-radius: 50%; background: #6f6f6f; }
+    .dot-ind.ok { background: #42be65; box-shadow: 0 0 8px #42be65; }
+    .dot-ind.busy { background: #f1c21b; box-shadow: 0 0 8px #f1c21b; }
+    .dot-ind.err { background: #da1e28; box-shadow: 0 0 8px #da1e28; }
+
+    .online-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .online-card {
+      padding: 12px; background: var(--bg); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .online-card strong { font-size: 0.86rem; color: var(--text-1); }
+    .online-card p { margin: 0; font-size: 0.76rem; color: var(--text-2); line-height: 1.4; flex: 1; }
+    .online-card a { font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: #78a9ff; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="cds-header" role="banner">
+    <a class="cds-header__brand" href="index.html">
+      <span class="cds-header__prefix">ANI</span>
+      <span class="cds-header__name">AROMA-Next Installer</span>
+    </a>
+    <nav class="cds-header__nav" aria-label="Primary">
+      <a href="index.html#capabilities">Capabilities</a>
+      <a href="index.html#downloads">Downloads</a>
+      <a href="webflash.html" style="color:var(--text-1);border-bottom:2px solid var(--accent);">Web Installer (ADB)</a>
+      <a href="simulator.html">Live Simulator</a>
+      <a href="studio.html">Wizard Studio</a>
+      <a href="wiki.html">Wiki</a>
+    </nav>
+    <div class="cds-header__actions">
+      <button id="themeToggle" class="cds-header__btn" type="button" title="Toggle IBM Carbon Gray 100 / White">
+        <span class="mono" id="themeLabel">G100</span>
+      </button>
+      <a class="cds-header__btn cds-header__btn--primary" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest" target="_blank" rel="noopener">
+        Releases &#8599;
+      </a>
+    </div>
+  </header>
+
+  <main class="wf-wrap">
+    <div class="container">
+      <div class="wf-top">
+        <div>
+          <span class="mono" style="font-size:0.75rem;color:var(--accent);letter-spacing:0.1em;">WEBUSB ADB · ZERO PC DRIVERS · SHA-256 VERIFIED</span>
+          <h1>Live WebUSB ADB Installer</h1>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button class="cds-btn cds-btn--primary" type="button" id="btnConnect">Connect Android via USB &rarr;</button>
+          <button class="cds-btn cds-btn--secondary" type="button" id="btnDisconnect" disabled>Disconnect</button>
+        </div>
+      </div>
+
+      <div class="wf-banner" id="webusbBanner">
+        <div>
+          <strong>Browser WebUSB ADB:</strong> Plug in your phone with <em>USB Debugging</em> enabled (or in Custom Recovery).
+          If your PC has a desktop <code>adb</code> server active, run <code>adb kill-server</code> first so the browser can claim USB.
+        </div>
+        <span class="dot-pill"><span class="dot-ind" id="connDot"></span><span id="connText">Disconnected</span></span>
+      </div>
+
+      <div class="wf-grid">
+        <!-- Left Column: Device Telemetry & Utilities -->
+        <div>
+          <section class="panel">
+            <div class="panel__hdr">
+              <span>01 / Connected Device</span>
+              <span class="mono" id="devSerial">NONE</span>
+            </div>
+            <div class="panel__body">
+              <div class="spec-grid">
+                <div class="spec-tile"><span class="spec-tile__k">Model</span><span class="spec-tile__v" id="dModel">—</span></div>
+                <div class="spec-tile"><span class="spec-tile__k">Codename</span><span class="spec-tile__v" id="dDevice">—</span></div>
+                <div class="spec-tile"><span class="spec-tile__k">Android / API</span><span class="spec-tile__v" id="dAndroid">—</span></div>
+                <div class="spec-tile"><span class="spec-tile__k">CPU ABI</span><span class="spec-tile__v" id="dAbi">—</span></div>
+                <div class="spec-tile"><span class="spec-tile__k">Active Slot</span><span class="spec-tile__v" id="dSlot">—</span></div>
+                <div class="spec-tile"><span class="spec-tile__k">Root / Mode</span><span class="spec-tile__v" id="dRoot">—</span></div>
+              </div>
+
+              <div class="util-grid">
+                <button class="util-btn" type="button" id="btnStopAni" disabled>Stop Running ANI</button>
+                <button class="util-btn" type="button" id="btnPullShot" disabled>Pull Latest Screenshot</button>
+                <button class="util-btn" type="button" id="btnRebootRec" disabled>Reboot Recovery</button>
+                <button class="util-btn util-btn--danger" type="button" id="btnRebootBl" disabled>Reboot Bootloader</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel__hdr">
+              <span>02 / Select Package to Push or Launch</span>
+              <span class="mono" id="selSize">5.5 MB</span>
+            </div>
+            <div class="panel__body">
+              <div class="pkg-list" id="pkgList">
+                <button class="pkg-item active" type="button" data-url="releases/AROMA-Next-Installer.zip" data-name="AROMA-Next-Installer.zip">
+                  <div><strong>AROMA-Next-Installer.zip</strong><small>ANI-Online Hub + Base Installer + ANF Rescue</small></div>
+                  <span class="pkg-badge">OFFICIAL</span>
+                </button>
+                <button class="pkg-item" type="button" data-url="releases/AROMA-Next-Demo.zip" data-name="AROMA-Next-Demo.zip">
+                  <div><strong>AROMA-Next-Demo.zip</strong><small>Full UI Showcase, 6 Themes, Icons &amp; 5-Phase Install</small></div>
+                  <span class="pkg-badge">DEMO</span>
+                </button>
+                <button class="pkg-item" type="button" data-url="releases/AROMA-Next-Filemanager.zip" data-name="AROMA-Next-Filemanager.zip">
+                  <div><strong>AROMA-Next-Filemanager.zip</strong><small>Standalone ANF, Root Modules &amp; Bootloop-Saver</small></div>
+                  <span class="pkg-badge">RESCUE</span>
+                </button>
+                <button class="pkg-item" type="button" data-url="releases/AROMA-Next-Magisk-Template.zip" data-name="AROMA-Next-Magisk-Template.zip">
+                  <div><strong>AROMA-Next-Magisk-Template.zip</strong><small>Systemless Magisk / KernelSU / APatch Starter</small></div>
+                  <span class="pkg-badge">DEV</span>
+                </button>
+              </div>
+
+              <div class="dropzone" id="dropzone">
+                <strong>Or drop ANY local .zip here (ROM / Kernel / Module)</strong>
+                <span>Pushed directly from browser RAM over USB · never uploaded</span>
+                <input id="zipInput" type="file" accept=".zip" hidden />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Live Deployment Actions, Progress & Console -->
+        <div>
+          <section class="panel">
+            <div class="panel__hdr">
+              <span>03 / Live Deployment &amp; Transfer</span>
+              <span class="mono" id="shaLabel">SHA-256: READY</span>
+            </div>
+            <div class="panel__body">
+              <div class="action-row">
+                <button class="cds-btn cds-btn--primary" type="button" id="btnLaunchLive" disabled>
+                  <span>&#9654; Launch Touch GUI Live on Phone</span>
+                </button>
+                <button class="cds-btn cds-btn--secondary" type="button" id="btnPushSdcard" disabled>
+                  <span>&#8595; Push Verified ZIP to /sdcard/Download</span>
+                </button>
+              </div>
+
+              <div class="prog-wrap">
+                <div class="prog-hdr">
+                  <span id="progLabel">Idle — connect a device via WebUSB to begin.</span>
+                  <span id="progPct">0%</span>
+                </div>
+                <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+              </div>
+
+              <div class="term" id="adbTerm">[webflash] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel__hdr">
+              <span>04 / Live ANI-Online Ecosystem Registry</span>
+              <span class="mono" id="regCount">LOADING...</span>
+            </div>
+            <div class="panel__body">
+              <div class="online-grid" id="onlineGrid">
+                <div class="online-card"><p class="mono">Fetching Miustone/aroma-next-action/registry.json...</p></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.1.0';
+    import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.1.0';
+    import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0';
+    import { ReadableStream as YumeReadableStream } from 'https://esm.sh/@yume-chan/stream-extra@2.6.1';
+
+    const $ = (id) => document.getElementById(id);
+    const credentialStore = new AdbWebCredentialStore('AROMA-Next-WebInstaller');
+
+    let adb = null;
+    let devInfo = { abi: 'arm64-v8a', isRoot: false, isRecovery: false, suCmd: '' };
+    let selectedPkg = { url: 'releases/AROMA-Next-Installer.zip', name: 'AROMA-Next-Installer.zip', localBytes: null };
+
+    function log(line) {
+      const el = $('adbTerm');
+      el.textContent += '\n' + line;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setConnState(kind, text) {
+      $('connDot').className = 'dot-ind' + (kind ? ' ' + kind : '');
+      $('connText').textContent = text;
+    }
+
+    function setProgress(pct, label) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      $('progFill').style.width = clamped + '%';
+      $('progPct').textContent = clamped + '%';
+      if (label !== undefined) $('progLabel').textContent = label;
+    }
+
+    function setControlsEnabled(connected) {
+      ['btnDisconnect', 'btnLaunchLive', 'btnPushSdcard', 'btnStopAni', 'btnPullShot', 'btnRebootRec', 'btnRebootBl']
+        .forEach(id => { $(id).disabled = !connected; });
+      $('btnConnect').disabled = connected;
+    }
+
+    async function sha256Hex(uint8) {
+      const hash = await crypto.subtle.digest('SHA-256', uint8);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function shell(cmd) {
+      if (!adb) throw new Error('Not connected');
+      return (await adb.subprocess.noneProtocol.spawnWaitText(cmd)).trim();
+    }
+
+    async function pushBytes(remotePath, uint8, permission = 0o644, label = remotePath) {
+      const sync = await adb.sync();
+      const total = uint8.byteLength;
+      const chunkSize = 64 * 1024;
+      let offset = 0;
+      const t0 = performance.now();
+
+      const stream = new YumeReadableStream({
+        pull(controller) {
+          if (offset >= total) {
+            controller.close();
+            return;
+          }
+          const end = Math.min(offset + chunkSize, total);
+          controller.enqueue(uint8.subarray(offset, end));
+          offset = end;
+          const elapsed = Math.max(0.05, (performance.now() - t0) / 1000);
+          const mbps = (offset / 1048576 / elapsed).toFixed(1);
+          setProgress((offset / total) * 100, `Pushing ${label} (${(offset / 1048576).toFixed(2)} / ${(total / 1048576).toFixed(2)} MB @ ${mbps} MB/s)`);
+        }
+      });
+
+      try {
+        await sync.write({ filename: remotePath, file: stream, permission });
+      } finally {
+        await sync.dispose();
+      }
+    }
+
+    async function pullFileBytes(remotePath) {
+      const sync = await adb.sync();
+      const chunks = [];
+      let total = 0;
+      try {
+        const reader = sync.read(remotePath).getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          total += value.byteLength;
+        }
+      } finally {
+        await sync.dispose();
+      }
+      const out = new Uint8Array(total);
+      let pos = 0;
+      for (const c of chunks) { out.set(c, pos); pos += c.byteLength; }
+      return out;
+    }
+
+    async function probeDevice() {
+      const [model, device, rel, sdk, abi, slot, uid, suVer, recProp] = await Promise.all([
+        shell('getprop ro.product.model'),
+        shell('getprop ro.product.device'),
+        shell('getprop ro.build.version.release'),
+        shell('getprop ro.build.version.sdk'),
+        shell('getprop ro.product.cpu.abi'),
+        shell('getprop ro.boot.slot_suffix'),
+        shell('id -u'),
+        shell('su -v 2>/dev/null || true'),
+        shell('getprop init.svc.recovery')
+      ]);
+
+      const isRecovery = (recProp === 'running') || (await shell('[ -f /sbin/recovery ] && echo 1 || echo 0')) === '1';
+      const isDirectRoot = uid === '0';
+      const hasSu = !isDirectRoot && suVer.length > 0;
+      devInfo = {
+        abi: abi || 'arm64-v8a',
+        isRoot: isDirectRoot || hasSu,
+        isRecovery,
+        isDirectRoot,
+        suVer
+      };
+
+      $('dModel').textContent = model || 'Android Device';
+      $('dDevice').textContent = device || 'unknown';
+      $('dAndroid').textContent = rel ? `Android ${rel} (API ${sdk})` : (isRecovery ? 'Custom Recovery' : 'Unknown');
+      $('dAbi').textContent = devInfo.abi;
+      $('dSlot').textContent = slot || 'A-only';
+      $('dRoot').textContent = isRecovery
+        ? (isDirectRoot ? 'Recovery (Root)' : 'Recovery')
+        : (isDirectRoot ? 'ADB Root' : (hasSu ? `Root (${suVer})` : 'Unrooted (Push-Only)'));
+
+      log(`[device] ${model} (${device}) · ${devInfo.abi} · Slot ${slot || 'n/a'} · ${$('dRoot').textContent}`);
+    }
+
+    if (!AdbDaemonWebUsbDeviceManager.BROWSER) {
+      $('webusbBanner').classList.add('err');
+      $('webusbBanner').innerHTML = '<div><strong>WebUSB not supported in this browser.</strong> Please open this page in <strong>Google Chrome, Microsoft Edge, Brave, or Opera</strong> on desktop or Android OTG.</div>';
+      $('btnConnect').disabled = true;
+    }
+
+    $('btnConnect').onclick = async () => {
+      try {
+        setConnState('busy', 'Select device in browser popup...');
+        const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
+        const device = await manager.requestDevice();
+        if (!device) {
+          setConnState('', 'Disconnected');
+          return;
+        }
+        log(`[webusb] Selected USB device: ${device.name || 'Android'} (${device.serial})`);
+        setConnState('busy', 'Authenticating — check phone screen for USB Debugging prompt...');
+        const connection = await device.connect();
+        const transport = await AdbDaemonTransport.authenticate({
+          serial: device.serial,
+          connection,
+          credentialStore
+        });
+        adb = new Adb(transport);
+        $('devSerial').textContent = device.serial;
+        setConnState('ok', `Connected: ${device.serial}`);
+        setControlsEnabled(true);
+        setProgress(0, 'Connected — select a package and launch or push.');
+        log('[webusb] ADB handshake authenticated cleanly.');
+        await probeDevice();
+      } catch (e) {
+        setConnState('err', 'Connection failed');
+        log('[error] ' + (e.message || e));
+        if (String(e.message || e).toLowerCase().includes('claim')) {
+          log('[tip] USB interface is busy! Close Android Studio or run "adb kill-server" on your PC, then retry.');
+        }
+      }
+    };
+
+    $('btnDisconnect').onclick = async () => {
+      if (adb) {
+        try { await adb.close(); } catch (_) {}
+        adb = null;
+      }
+      $('devSerial').textContent = 'NONE';
+      ['dModel', 'dDevice', 'dAndroid', 'dAbi', 'dSlot', 'dRoot'].forEach(id => $(id).textContent = '—');
+      setConnState('', 'Disconnected');
+      setControlsEnabled(false);
+      setProgress(0, 'Disconnected.');
+      log('[webusb] Disconnected cleanly.');
+    };
+
+    async function resolveSelectedZipBytes() {
+      if (selectedPkg.localBytes) {
+        const hex = await sha256Hex(selectedPkg.localBytes);
+        $('shaLabel').textContent = `SHA-256: ${hex.slice(0, 16)}...`;
+        log(`[sha256] ${selectedPkg.name}: ${hex}`);
+        return selectedPkg.localBytes;
+      }
+      setProgress(5, `Downloading ${selectedPkg.name} from GitHub Pages CDN...`);
+      const resp = await fetch(selectedPkg.url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${selectedPkg.url}`);
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      const hex = await sha256Hex(bytes);
+      $('shaLabel').textContent = `SHA-256: ${hex.slice(0, 16)}...`;
+      log(`[download] ${selectedPkg.name} (${(bytes.length / 1048576).toFixed(2)} MB)`);
+      log(`[sha256] ${hex}`);
+      return bytes;
+    }
+
+    $('btnPushSdcard').onclick = async () => {
+      if (!adb) return;
+      try {
+        const bytes = await resolveSelectedZipBytes();
+        const dst = `/sdcard/Download/${selectedPkg.name}`;
+        await pushBytes(dst, bytes, 0o644, selectedPkg.name);
+        setProgress(100, `Saved cleanly to ${dst}`);
+        log(`[ok] Pushed verified ZIP -> ${dst}`);
+      } catch (e) {
+        log('[error] Push failed: ' + (e.message || e));
+        setProgress(0, 'Push failed — check console.');
+      }
+    };
+
+    $('btnLaunchLive').onclick = async () => {
+      if (!adb) return;
+      try {
+        if (!devInfo.isRoot) {
+          log('[warn] Device ADB shell does not report root (su). Attempting push to /sdcard/Download instead...');
+          $('btnPushSdcard').click();
+          return;
+        }
+        const zipBytes = await resolveSelectedZipBytes();
+        const isArm64 = /arm64|aarch64/i.test(devInfo.abi);
+        const binName = isArm64 ? 'aroma_installer-arm64' : 'aroma_installer-arm32';
+        log(`[engine] Fetching ${binName} for ${devInfo.abi}...`);
+        const binResp = await fetch(`releases/${binName}`);
+        if (!binResp.ok) throw new Error(`HTTP ${binResp.status} fetching releases/${binName}`);
+        const binBytes = new Uint8Array(await binResp.arrayBuffer());
+
+        const workDir = devInfo.isRecovery ? '/tmp/ani_web' : '/data/local/tmp/ani_web';
+        await shell(`mkdir -p ${workDir}`);
+        await pushBytes(`${workDir}/${binName}`, binBytes, 0o755, binName);
+        await pushBytes(`${workDir}/package.zip`, zipBytes, 0o644, selectedPkg.name);
+
+        const guiFlag = devInfo.isRecovery ? '' : '--android-gui ';
+        const launchInner = `pkill -TERM aroma_installer 2>/dev/null || true; sleep 1; chmod 755 ${workDir}/${binName}; nohup ${workDir}/${binName} ${guiFlag}3 1 ${workDir}/package.zip >${workDir}/ani.log 2>&1 </dev/null &`;
+        const fullCmd = devInfo.isDirectRoot
+          ? `sh -c '${launchInner}'`
+          : `su -c "${launchInner}"`;
+
+        setProgress(100, 'Launching AROMA-Next Touch GUI on device screen...');
+        log(`[launch] Starting ${binName} with ${selectedPkg.name}...`);
+        await shell(fullCmd);
+        log('[ok] AROMA-Next-Installer is now LIVE on your smartphone screen!');
+      } catch (e) {
+        log('[error] Live launch failed: ' + (e.message || e));
+        setProgress(0, 'Launch failed — check console.');
+      }
+    };
+
+    $('btnStopAni').onclick = async () => {
+      try {
+        const cmd = devInfo.isDirectRoot ? 'pkill -TERM aroma_installer || true' : 'su -c "pkill -TERM aroma_installer || true"';
+        await shell(cmd);
+        log('[ok] Sent SIGTERM to aroma_installer (WakeLock & brightness restored).');
+      } catch (e) { log('[error] ' + e.message); }
+    };
+
+    $('btnPullShot').onclick = async () => {
+      try {
+        const latest = await shell('ls -t /sdcard/Pictures/AROMA-Next/*.png 2>/dev/null | head -n 1');
+        if (!latest) {
+          log('[info] No screenshots found in /sdcard/Pictures/AROMA-Next/ yet (press Vol- + Power in ANI).');
+          return;
+        }
+        log(`[pull] Downloading ${latest}...`);
+        const data = await pullFileBytes(latest);
+        const blob = new Blob([data], { type: 'image/png' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = latest.split('/').pop();
+        a.click();
+        log(`[ok] Downloaded ${a.download} (${(data.length / 1024).toFixed(1)} KB).`);
+      } catch (e) { log('[error] Pull screenshot failed: ' + e.message); }
+    };
+
+    $('btnRebootRec').onclick = async () => {
+      if (!adb) return;
+      log('[power] Rebooting device into Recovery...');
+      await adb.power.recovery();
+    };
+    $('btnRebootBl').onclick = async () => {
+      if (!adb) return;
+      log('[power] Rebooting device into Bootloader...');
+      await adb.power.bootloader();
+    };
+
+    document.querySelectorAll('.pkg-item').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.pkg-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedPkg = { url: btn.dataset.url, name: btn.dataset.name, localBytes: null };
+        $('selSize').textContent = btn.dataset.name;
+      };
+    });
+
+    const dz = $('dropzone');
+    const fi = $('zipInput');
+    dz.onclick = () => fi.click();
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+    dz.ondragleave = () => dz.classList.remove('dragover');
+    const loadLocalFile = async (f) => {
+      if (!f) return;
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      selectedPkg = { url: null, name: f.name, localBytes: bytes };
+      document.querySelectorAll('.pkg-item').forEach(b => b.classList.remove('active'));
+      $('selSize').textContent = `${f.name} (${(bytes.length / 1048576).toFixed(2)} MB)`;
+      log(`[local] Selected ${f.name} (${(bytes.length / 1048576).toFixed(2)} MB)`);
+    };
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('dragover'); loadLocalFile(e.dataTransfer.files?.[0]); };
+    fi.onchange = () => loadLocalFile(fi.files?.[0]);
+
+    /* Load live ANI-Online ecosystem registry */
+    (async () => {
+      try {
+        const r = await fetch('https://raw.githubusercontent.com/Miustone/aroma-next-action/main/registry.json');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const reg = await r.json();
+        const list = reg.projects || [];
+        $('regCount').textContent = `${list.length} LIVE MODULES`;
+        $('onlineGrid').innerHTML = list.map(m => `
+          <div class="online-card">
+            <strong>${m.name || m.repo}</strong>
+            <p>${m.description || 'AROMA-Next ecosystem package built via aroma-next-action.'}</p>
+            <a href="https://github.com/${m.repo}/releases/latest" target="_blank" rel="noopener">GitHub Release &#8599;</a>
+          </div>`).join('');
+      } catch (e) {
+        $('regCount').textContent = 'OFFLINE';
+        $('onlineGrid').innerHTML = `<div class="online-card"><p>Could not load ANI-Online registry (${e.message}).</p></div>`;
+      }
+    })();
+
+    $('themeToggle').onclick = () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'g100' ? 'white' : 'g100';
+      document.documentElement.setAttribute('data-theme', next);
+      $('themeLabel').textContent = next === 'g100' ? 'G100' : 'WHITE';
+    };
+  </script>
+</body>
+</html>

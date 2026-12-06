@@ -43,6 +43,16 @@ jobs:
         run: |
           bash tools/build_wasm_sim.sh _site/wasm
 
+      - name: Stage Latest Release ZIPs & Binaries for CORS-Free WebUSB ADB
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p _site/releases
+          gh release download --repo "${{ github.repository }}" \
+            -p 'AROMA-Next-*.zip' -p 'aroma_installer-arm64' -p 'aroma_installer-arm32' \
+            -D _site/releases --clobber || true
+          ls -lh _site/releases
+
       - name: Stage static site + screenshots + wiki
         run: |
           mkdir -p _site/media _site/docs
