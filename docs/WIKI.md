@@ -395,7 +395,7 @@ Alongside 100% backwards-compatible classic Edify (`aroma-config`), `ANI` now sh
 
 ## 5. Building Magisk / KernelSU / APatch Modules (Single Config, Zero MMT-Extended)
 
-Starting from **`AROMA-Next-Magisk-Template.zip`** (or `magisk-template/` in this repository), you do **not** need MMT-Extended or any separate Volume Key shell script.
+Starting from **`AROMA-Next-Magisk-Template.zip`** (or `templates/magisk/` in this repository), you do **not** need MMT-Extended or any separate Volume Key shell script.
 
 ### Step 1: Write `module.prop`
 ```ini

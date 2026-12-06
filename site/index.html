@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="g100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AROMA-Next-Installer — Modern Android Touch Installer & Rescue Platform</title>
+  <meta name="description" content="64-bit ARGB8888 + NEON Android Installer, Preflight Safety Guard, 5-Phase Live Install, Dry-Run, Root Module Manager & Rescue Toolkit for Custom Recovery and Android 10–17." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- IBM Carbon UI Shell Header (48px) -->
+  <header class="cds-header" role="banner">
+    <a class="cds-header__brand" href="#top">
+      <span class="cds-header__prefix">ANI</span>
+      <span class="cds-header__name">AROMA-Next Installer</span>
+    </a>
+    <nav class="cds-header__nav" aria-label="Primary">
+      <a href="#capabilities">Capabilities</a>
+      <a href="#downloads">Downloads</a>
+      <a href="#quickstart">Quick Start</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#architecture">Structure</a>
+    </nav>
+    <div class="cds-header__actions">
+      <button id="themeToggle" class="cds-header__btn" type="button" title="Toggle IBM Carbon Gray 100 / White theme">
+        <span class="mono" id="themeLabel">G100</span>
+      </button>
+      <a class="cds-header__btn cds-header__btn--primary" href="https://github.com/Miustone/AROMA-Next-Installer" target="_blank" rel="noopener">
+        GitHub <span aria-hidden="true">&#8599;</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Leadspace (Carbon 16-column grid) -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <div class="eyebrow">
+            <span class="dot"></span>
+            <span class="mono" id="releaseBadge">V26.12-RC6 · OPEN SOURCE · APACHE 2.0</span>
+          </div>
+          <h1 class="hero__title">
+            Next-generation installation<br />for modern Android.
+          </h1>
+          <p class="hero__lead">
+            A 64-bit C graphics &amp; rescue platform delivering 60–120 Hz hardware-accelerated Touch GUI
+            across Custom Recovery (DRM/KMS) and booted Android 10–17 (Magisk, KernelSU, APatch) —
+            with built-in SHA-256 Preflight Guard, 5-Phase Live Install, 1-Tap Boot Rollback, and 100% Edify compatibility.
+          </p>
+          <div class="hero__cta">
+            <a class="cds-btn cds-btn--primary" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest" target="_blank" rel="noopener">
+              <span>Download Latest Release</span>
+              <span class="arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a class="cds-btn cds-btn--secondary" href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/docs/WIKI.md" target="_blank" rel="noopener">
+              <span>Developer Wiki</span>
+              <span class="arrow" aria-hidden="true">&#8599;</span>
+            </a>
+            <a class="cds-btn cds-btn--ghost" href="#quickstart">
+              <span>Quick Start</span>
+              <span class="arrow" aria-hidden="true">&darr;</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Architectural Spec Strip -->
+        <aside class="hero__specs" aria-label="Platform Specifications">
+          <div class="spec-cell">
+            <span class="spec-cell__k mono">RENDER ENGINE</span>
+            <span class="spec-cell__v">32-bit ARGB8888 + NEON</span>
+            <span class="spec-cell__s">DRM/KMS &amp; Android GPU Canvas</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-cell__k mono">ZIP FOOTPRINT</span>
+            <span class="spec-cell__v">3.78 MB</span>
+            <span class="spec-cell__s">-47% slim procedural architecture</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-cell__k mono">ARCHITECTURES</span>
+            <span class="spec-cell__v">arm64-v8a &amp; arm32</span>
+            <span class="spec-cell__s">Static NDK r27c binaries</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-cell__k mono">SAFETY &amp; CRYPTO</span>
+            <span class="spec-cell__v">Pure-C SHA-256</span>
+            <span class="spec-cell__s">Preflight Guard + 1-Tap Rollback</span>
+          </div>
+          <div class="spec-cell spec-cell--wide">
+            <span class="spec-cell__k mono">DESIGN SYSTEMS BUILT IN</span>
+            <div class="tag-row">
+              <span class="cds-tag cds-tag--blue">IBM Carbon</span>
+              <span class="cds-tag">AMOLED</span>
+              <span class="cds-tag">Material Dark</span>
+              <span class="cds-tag">Material Light</span>
+              <span class="cds-tag">High-Contrast</span>
+              <span class="cds-tag">Nord Slate</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Core Capabilities Grid -->
+    <section id="capabilities" class="section">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__num mono">01 / CAPABILITIES</span>
+          <h2 class="section__title">Engineered for speed, clarity, and zero-brick confidence.</h2>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">01</span>
+            <h3>Dual-Environment Touch GUI</h3>
+            <p>
+              Runs natively in Custom Recovery via atomic <strong>DRM/KMS</strong> and directly inside
+              booted Android 10–17 via a zero-APK <strong>GPU Hardware Canvas</strong> (<code>AniBridge</code>) —
+              with automatic Volume-Key fallback on headless setups.
+            </p>
+            <span class="feature-tile__meta mono">DRM/KMS · C-RGBA_8888 · BOOTMODE=1</span>
+          </article>
+
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">02</span>
+            <h3>5-Phase Live Install &amp; Dry-Run</h3>
+            <p>
+              Replaces raw scrolling logs with a structured <strong>Verify → Backup → Extract → Patch → Finish</strong>
+              timeline, smoothed ETA, live <code>/proc/pid/io</code> throughput, 1-tap collapsible terminal log,
+              safe Abort, and zero-write <strong>Dry-Run Simulation</strong>.
+            </p>
+            <span class="feature-tile__meta mono">ETA · LIVE I/O · DRY-RUN · SAFE ABORT</span>
+          </article>
+
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">03</span>
+            <h3>Preflight Guard &amp; 1-Tap Rollback</h3>
+            <p>
+              Built-in pure-C <strong>RFC 6234 SHA-256</strong> checks, low-battery &amp; free-space guards,
+              active A/B slot telemetry, and automatic <code>boot</code> / <code>init_boot</code> / <code>dtbo</code>
+              snapshots with SHA-256-verified <strong>1-Tap Rollback</strong> in ANF.
+            </p>
+            <span class="feature-tile__meta mono">SHA-256 · MANIFEST · BOOT SNAPSHOTS</span>
+          </article>
+
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">04</span>
+            <h3>ANF &amp; Root Module Deep-Integration</h3>
+            <p>
+              Integrated file manager and Rescue Toolkit with full <strong>Magisk / KernelSU / APatch</strong>
+              control: enable/disable modules, detect <code>[WebUI]</code> &amp; <code>[Action]</code> badges,
+              run <code>action.sh</code> live, and scan cross-module file conflicts before flashing.
+            </p>
+            <span class="feature-tile__meta mono">MAGISK · KSU · APATCH · CONFLICTS</span>
+          </article>
+
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">05</span>
+            <h3>JSON Wizards, Edify &amp; TLS Downloads</h3>
+            <p>
+              Author clean declarative <code>ani-wizard.json</code> installers or keep 100% legacy
+              <code>aroma-config</code> Edify scripts. Includes <code>.lang.json</code> UI localization (EN/DE),
+              a Gboard-style Touch Keyboard, and <strong>HTTPS + SHA-256-pinned</strong> asset downloads.
+            </p>
+            <span class="feature-tile__meta mono">JSON/JSONC · EDIFY · .LANG.JSON · TLS</span>
+          </article>
+
+          <article class="feature-tile">
+            <span class="feature-tile__idx mono">06</span>
+            <h3>Android Settings Hub &amp; Adaptive UI</h3>
+            <p>
+              Persistent top-bar <strong>Settings Gear</strong> opens a unified Android-style Settings Hub with
+              2&times;2 Quick-Tiles, grouped section cards, live DPI/Font scaling, 7 OFL fonts, stereo audio packs,
+              display rotation, and 6 procedural themes including <strong>IBM Carbon</strong>.
+            </p>
+            <span class="feature-tile__meta mono">6 THEMES · 7 FONTS · LIVE DPI · AUDIO</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-ZIP Release Matrix (Carbon Data Table) -->
+    <section id="downloads" class="section section--layer">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__num mono">02 / PACKAGES</span>
+          <h2 class="section__title">Four focused flashable ZIPs. Pick what you need.</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table class="cds-table">
+            <thead>
+              <tr>
+                <th>Package</th>
+                <th>Target Audience</th>
+                <th>Included Capabilities</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono bold">AROMA-Next-Installer.zip</td>
+                <td>ROM &amp; Kernel Developers</td>
+                <td>Clean base installer starter (arm64 + arm32, 6 procedural themes, 7 fonts, sound packs, EN/DE i18n).</td>
+                <td class="right"><a class="table-link mono" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest/download/AROMA-Next-Installer.zip">Download &darr;</a></td>
+              </tr>
+              <tr>
+                <td class="mono bold">AROMA-Next-Demo.zip</td>
+                <td>Users &amp; Evaluators</td>
+                <td>Interactive full showcase: live themes, IBM Carbon, Gboard keyboard, Preflight Guard, Dry-Run &amp; 5-Phase Live Install.</td>
+                <td class="right"><a class="table-link mono" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest/download/AROMA-Next-Demo.zip">Download &darr;</a></td>
+              </tr>
+              <tr>
+                <td class="mono bold">AROMA-Next-Filemanager.zip</td>
+                <td>Recovery &amp; Rescue Users</td>
+                <td>Standalone ANF: Root Module Manager, Bootloop-Saver, Conflict Scanner, Log Viewer, 1-Tap Boot Backup &amp; Rollback.</td>
+                <td class="right"><a class="table-link mono" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest/download/AROMA-Next-Filemanager.zip">Download &darr;</a></td>
+              </tr>
+              <tr>
+                <td class="mono bold">AROMA-Next-Magisk-Template.zip</td>
+                <td>Magisk / KSU / APatch Devs</td>
+                <td>Universal dual-mode module starter: one config powers both Recovery Touch GUI and Android App Mode (BOOTMODE=1).</td>
+                <td class="right"><a class="table-link mono" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest/download/AROMA-Next-Magisk-Template.zip">Download &darr;</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Quick Start Code Tabs -->
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__num mono">03 / DEVELOPER QUICK START</span>
+          <h2 class="section__title">Write declarative JSON or classic Edify — with built-in safety primitives.</h2>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-tabs" role="tablist" aria-label="Quick Start Examples">
+            <button class="code-tab is-active" type="button" role="tab" data-tab="edify">aroma-config (Wave 2 Edify)</button>
+            <button class="code-tab" type="button" role="tab" data-tab="json">ani-wizard.json (Declarative)</button>
+            <button class="code-tab" type="button" role="tab" data-tab="phases">update-binary-installer (Phases)</button>
+            <button class="code-copy mono" id="copyCodeBtn" type="button">Copy</button>
+          </div>
+
+          <pre class="code-block is-active" id="code-edify"><code class="mono"># AROMA-Next V26.12-RC6 — Modern Installer with Preflight Guard &amp; TLS Download
+theme("carbon");
+ini_set("rom_name",    "My Kernel / Mod");
+ini_set("rom_version", "2.0");
+
+# 1. Interactive pre-flash checks: SHA-256, Battery &gt;= 15%, /data &gt;= 128 MB,
+#    Module File Conflict scan, 1-Tap Boot Snapshot &amp; Dry-Run toggle
+if preflight("Pre-Flash Safety Guard", "15", "128") == "1" then
+    # Optional TLS 1.2+ &amp; SHA-256-pinned remote payload fetch
+    # download_file("https://example.org/addon.zip", "/tmp/addon.zip", "&lt;64-hex-sha256&gt;");
+
+    install(
+        "Installing Package",
+        "Running 5-Phase live installation...",
+        "@install",
+        "Installation completed safely."
+    );
+endif;</code></pre>
+
+          <pre class="code-block" id="code-json"><code class="mono">{
+  "version": 1,
+  "theme": "carbon",
+  "meta": {
+    "rom_name": "Project Nova",
+    "rom_version": "3.4",
+    "rom_author": "Miustone"
+  },
+  "pages": [
+    {
+      "id": "welcome",
+      "type": "viewbox",
+      "title": "Project Nova",
+      "text": "Declarative JSON/JSONC wizard running natively on 64-bit ANI."
+    },
+    {
+      "id": "zram",
+      "type": "slider",
+      "title": "ZRAM Tuning",
+      "prop": "tuning.prop",
+      "key": "zram_mb",
+      "min": 512, "max": 8192, "step": 512, "default": 4096, "unit": "MB"
+    }
+  ]
+}</code></pre>
+
+          <pre class="code-block" id="code-phases"><code class="mono">#!/system/bin/sh
+OUTFD="$2"
+
+set_phase()    { echo "phase $1 $2" &gt;&amp;"$OUTFD"; }
+set_progress() { echo "set_progress $1" &gt;&amp;"$OUTFD"; }
+ui_print()     { echo "ui_print $1" &gt;&amp;"$OUTFD"; echo "ui_print" &gt;&amp;"$OUTFD"; }
+
+set_phase 0 "Verifying Archive"
+set_progress 0.10
+ui_print "@Verifying package integrity..."
+
+set_phase 2 "Extracting Payload"
+set_progress 0.55
+ui_print "@Unpacking module files..."
+
+set_phase 4 "Finalizing"
+set_progress 1.00
+ui_print "@Completed cleanly."</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hardware-Verified Gallery -->
+    <section id="gallery" class="section section--layer">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__num mono">04 / HARDWARE CAPTURES</span>
+          <h2 class="section__title">Verified live on Pixel 7 Pro (Android 17, 1440&times;3120) &amp; Custom Recovery.</h2>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="shot-card" data-src="media/01-welcome.png" data-caption="Welcome Showcase — 32-Bit ARGB8888 + Top Status Bar">
+            <img src="media/thumbs/01-welcome.png" alt="AROMA-Next Welcome screen" loading="lazy" />
+            <figcaption><span class="mono">01</span> Welcome &amp; Status Bar</figcaption>
+          </figure>
+          <figure class="shot-card" data-src="media/05-select-theme.png" data-caption="Live Theme Showcase — Procedural Material 3 &amp; IBM Carbon">
+            <img src="media/thumbs/05-select-theme.png" alt="Live Theme Picker" loading="lazy" />
+            <figcaption><span class="mono">02</span> Live Theme Showcase</figcaption>
+          </figure>
+          <figure class="shot-card" data-src="media/10-live-accents.png" data-caption="Live Material You Accent Colors">
+            <img src="media/thumbs/10-live-accents.png" alt="Live Accent Colors" loading="lazy" />
+            <figcaption><span class="mono">03</span> Live Accent Colors</figcaption>
+          </figure>
+          <figure class="shot-card" data-src="media/11-slider-control.png" data-caption="Interactive Slider Control (Touch + Volume Keys)">
+            <img src="media/thumbs/11-slider-control.png" alt="Slider Control" loading="lazy" />
+            <figcaption><span class="mono">04</span> Interactive Slider Control</figcaption>
+          </figure>
+          <figure class="shot-card" data-src="media/09-multilanguage-utf8.png" data-caption="UTF-8 FreeType 2.15.0 &amp; .lang.json Localization">
+            <img src="media/thumbs/09-multilanguage-utf8.png" alt="UTF-8 Multilanguage rendering" loading="lazy" />
+            <figcaption><span class="mono">05</span> UTF-8 &amp; Multilanguage</figcaption>
+          </figure>
+          <figure class="shot-card" data-src="media/12-anf-tools.png" data-caption="ANF Filemanager, Root Modules &amp; Rescue Toolkit">
+            <img src="media/thumbs/12-anf-tools.png" alt="ANF Filemanager and Rescue Toolkit" loading="lazy" />
+            <figcaption><span class="mono">06</span> ANF &amp; Rescue Toolkit</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clean Repository Architecture -->
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__num mono">05 / REPOSITORY ARCHITECTURE</span>
+          <h2 class="section__title">Clean, modular codebase built for contributors.</h2>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-tree">
+            <pre class="mono">AROMA-Next-Installer/
+├── src/                  # Core C Engine (UI, DRM/KMS, ANF, Edify, Preflight/SHA-256)
+├── android-bridge/       # Android 10–17 GPU Hardware Canvas Bridge (AniBridge.java)
+├── assets/               # Base ZIP payload (6 themes, 7 OFL fonts, sounds, .lang.json)
+├── templates/            # All flashable ZIP templates under one roof
+│   ├── demo/             # AROMA-Next-Demo.zip full feature showcase
+│   ├── magisk/           # Universal Magisk / KernelSU / APatch module starter
+│   └── filemanager/      # Standalone ANF Rescue &amp; Module Manager ZIP
+├── docs/                 # Developer Wiki, JSON wizard examples &amp; community guides
+├── site/                 # This IBM Design Language (Carbon v11) GitHub Pages site
+├── tests/                # Host C unit tests (Edify parser, JSON wizard, memory)
+└── .github/workflows/    # Automated NDK r27c CI, combined changelogs &amp; Pages deploy</pre>
+          </div>
+          <div class="arch-links">
+            <a class="link-tile" href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/docs/WIKI.md" target="_blank" rel="noopener">
+              <span class="mono">DOCS</span>
+              <strong>Complete Developer Wiki</strong>
+              <span>Edify API, JSON Wizard schema, BOOTMODE=1 &amp; presets &rarr;</span>
+            </a>
+            <a class="link-tile" href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
+              <span class="mono">RELEASES</span>
+              <strong>Full Changelog</strong>
+              <span>Detailed version history &amp; engineering milestones &rarr;</span>
+            </a>
+            <a class="link-tile" href="https://github.com/Miustone/AROMA-Next-Installer/issues" target="_blank" rel="noopener">
+              <span class="mono">COMMUNITY</span>
+              <strong>Issues &amp; Pull Requests</strong>
+              <span>Report hardware telemetry, submit themes or language packs &rarr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox__inner">
+      <div class="lightbox__bar">
+        <span class="mono" id="lightboxCaption"></span>
+        <button class="cds-header__btn" id="lightboxClose" type="button">Close &times;</button>
+      </div>
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container footer__row">
+      <div>
+        <strong class="mono">AROMA-Next-Installer</strong>
+        <span class="muted"> · Styled with IBM Design Language (Carbon v11) · Apache License 2.0</span>
+      </div>
+      <div class="footer__links mono">
+        <a href="https://github.com/Miustone/AROMA-Next-Installer">Repository</a>
+        <a href="https://github.com/Miustone/AROMA-Next-Installer/releases">Releases</a>
+        <a href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/LICENSE">License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

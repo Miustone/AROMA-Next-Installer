@@ -142,9 +142,9 @@ static void test_edify_expressions(void) {
 static void test_parse_real_configs(void) {
   static const char * const files[] = {
     "assets/META-INF/com/google/android/aroma-config",
-    "demo-template/META-INF/com/google/android/aroma-config",
-    "magisk-template/META-INF/com/google/android/aroma-config",
-    "filemanager-template/META-INF/com/google/android/aroma-config",
+    "templates/demo/META-INF/com/google/android/aroma-config",
+    "templates/magisk/META-INF/com/google/android/aroma-config",
+    "templates/filemanager/META-INF/com/google/android/aroma-config",
     NULL
   };
 

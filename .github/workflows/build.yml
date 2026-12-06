@@ -40,9 +40,9 @@ jobs:
           python3 build.py --check-config \
             docs/examples/ani-wizard.json \
             assets/META-INF/com/google/android/aroma-config \
-            demo-template/META-INF/com/google/android/aroma-config \
-            magisk-template/META-INF/com/google/android/aroma-config \
-            filemanager-template/META-INF/com/google/android/aroma-config
+            templates/demo/META-INF/com/google/android/aroma-config \
+            templates/magisk/META-INF/com/google/android/aroma-config \
+            templates/filemanager/META-INF/com/google/android/aroma-config
 
       - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
@@ -73,16 +73,16 @@ jobs:
 
           cp -r staging_rec/* staging_magisk/
           rm -f staging_magisk/META-INF/com/google/android/update-binary-installer staging_magisk/META-INF/com/google/android/updater-script
-          cp -rf magisk-template/* staging_magisk/
+          cp -rf templates/magisk/* staging_magisk/
           (cd staging_magisk && zip -r9 ../dist/AROMA-Next-Magisk-Template.zip .)
 
           cp -r staging_rec/* staging_fm/
           rm -f staging_fm/META-INF/com/google/android/update-binary-installer staging_fm/META-INF/com/google/android/updater-script
-          cp -rf filemanager-template/* staging_fm/
+          cp -rf templates/filemanager/* staging_fm/
           (cd staging_fm && zip -r9 ../dist/AROMA-Next-Filemanager.zip .)
 
           cp -r staging_rec/* staging_demo/
-          cp -rf demo-template/* staging_demo/
+          cp -rf templates/demo/* staging_demo/
           (cd staging_demo && zip -r9 ../dist/AROMA-Next-Demo.zip .)
 
       - name: Upload Build Artifacts

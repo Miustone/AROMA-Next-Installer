@@ -478,9 +478,9 @@ def main() -> None:
 
     if not args.no_zip:
         build_zip(ROOT / "dist" / "AROMA-Next-Installer.zip", None, False, built)
-        build_zip(ROOT / "dist" / "AROMA-Next-Magisk-Template.zip", ROOT / "magisk-template", True, built)
-        build_zip(ROOT / "dist" / "AROMA-Next-Filemanager.zip", ROOT / "filemanager-template", True, built)
-        build_zip(ROOT / "dist" / "AROMA-Next-Demo.zip", ROOT / "demo-template", False, built)
+        build_zip(ROOT / "dist" / "AROMA-Next-Magisk-Template.zip", ROOT / "templates" / "magisk", True, built)
+        build_zip(ROOT / "dist" / "AROMA-Next-Filemanager.zip", ROOT / "templates" / "filemanager", True, built)
+        build_zip(ROOT / "dist" / "AROMA-Next-Demo.zip", ROOT / "templates" / "demo", False, built)
 
 
 if __name__ == "__main__":
