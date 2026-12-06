@@ -373,9 +373,9 @@
               <div class="mirror-bar">
                 <button class="mirror-btn mirror-btn--primary" type="button" id="btnMirrorToggle" disabled>&#9654; Start Mirror</button>
                 <select class="mirror-select" id="mirrorMode" aria-label="Mirror stream mode">
-                  <option value="auto">Auto (H.264 &rarr; HQ)</option>
-                  <option value="h264">H.264 WebCodecs</option>
-                  <option value="snapshot">Snapshot / Recovery</option>
+                  <option value="auto">Auto (H.264)</option>
+                  <option value="h264">H.264 Live</option>
+                  <option value="snapshot">Snapshot / Rec</option>
                 </select>
                 <button class="mirror-btn" type="button" id="btnMirrorShot" disabled title="Save current mirror frame as PNG">&#128247; PNG</button>
               </div>
@@ -403,6 +403,7 @@
 
                 <div class="mirror-meta">
                   <span id="mirrorRes">RES: —</span>
+                  <button type="button" id="btnInputMode" class="mirror-btn" style="padding:2px 7px;font-size:0.65rem;" disabled title="Toggle Android InputManager vs Raw Linux evdev (for AROMA-Next / Recovery)">INPUT: AUTO</button>
                   <span id="mirrorFps">0.0 FPS</span>
                 </div>
               </div>
@@ -435,7 +436,7 @@
                 <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
               </div>
 
-              <div class="term" id="adbTerm">[webflash v2.7.0] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
+              <div class="term" id="adbTerm">[webflash v2.7.1] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
             </div>
           </section>
 
@@ -482,7 +483,12 @@
     };
 
     let adb = null;
-    let devInfo = { abi: 'arm64-v8a', isRoot: false, isRecovery: false, suCmd: '', physW: 1080, physH: 2400 };
+    let devInfo = {
+      abi: 'arm64-v8a', isRoot: false, isRecovery: false, isDirectRoot: false, suVer: '',
+      physW: 1080, physH: 2400,
+      touchDev: null, touchMinX: 0, touchMaxX: 1079, touchMinY: 0, touchMaxY: 2399,
+      keyDev: null
+    };
     let selectedPkg = { url: 'releases/AROMA-Next-Installer.zip', name: 'AROMA-Next-Installer.zip', localBytes: null };
 
     function log(line) {
@@ -504,7 +510,7 @@
     }
 
     function setControlsEnabled(connected) {
-      ['btnDisconnect', 'btnLaunchLive', 'btnPushSdcard', 'btnStopAni', 'btnPullShot', 'btnRebootRec', 'btnRebootBl', 'btnMirrorToggle', 'btnMirrorShot']
+      ['btnDisconnect', 'btnLaunchLive', 'btnPushSdcard', 'btnStopAni', 'btnPullShot', 'btnRebootRec', 'btnRebootBl', 'btnMirrorToggle', 'btnMirrorShot', 'btnInputMode']
         .forEach(id => { $(id).disabled = !connected; });
       document.querySelectorAll('.nav-key').forEach(b => { b.disabled = !connected; });
       $('btnConnect').disabled = connected;
@@ -570,6 +576,36 @@
       return out;
     }
 
+    async function shellRoot(cmd) {
+      if (devInfo.isDirectRoot) return shell(cmd);
+      const escaped = cmd.replace(/'/g, "'\\''");
+      return shell(`su -c '${escaped}'`);
+    }
+
+    function parseEvdevInfo(rawText) {
+      const blocks = rawText.split(/(?=add device \d+:\s*\/dev\/input\/event\d+)/);
+      let touch = null;
+      let keyDev = null;
+      for (const blk of blocks) {
+        const dm = blk.match(/add device \d+:\s*(\/dev\/input\/event\d+)/);
+        if (!dm) continue;
+        const devPath = dm[1];
+        const mx = blk.match(/(?:ABS_MT_POSITION_X|0035)\s*:\s*value\s+-?\d+,\s*min\s+(-?\d+),\s*max\s+(-?\d+)/);
+        const my = blk.match(/(?:ABS_MT_POSITION_Y|0036)\s*:\s*value\s+-?\d+,\s*min\s+(-?\d+),\s*max\s+(-?\d+)/);
+        if (mx && my && !touch) {
+          const minX = parseInt(mx[1], 10), maxX = parseInt(mx[2], 10);
+          const minY = parseInt(my[1], 10), maxY = parseInt(my[2], 10);
+          if (maxX > minX && maxY > minY) {
+            touch = { dev: devPath, minX, maxX, minY, maxY };
+          }
+        }
+        if (!keyDev && /(?:KEY_VOLUMEDOWN|0072)\b/.test(blk)) {
+          keyDev = devPath;
+        }
+      }
+      return { touch, keyDev };
+    }
+
     async function probeDevice() {
       const [model, device, rel, sdk, abi, slot, uid, suVer, recProp, wmOut] = await Promise.all([
         shell('getprop ro.product.model'),
@@ -599,8 +635,27 @@
         isDirectRoot,
         suVer,
         physW,
-        physH
+        physH,
+        touchDev: null,
+        touchMinX: 0, touchMaxX: physW - 1,
+        touchMinY: 0, touchMaxY: physH - 1,
+        keyDev: null
       };
+
+      if (devInfo.isRoot) {
+        try {
+          const evOut = await shellRoot('getevent -lp 2>/dev/null || true');
+          const parsed = parseEvdevInfo(evOut);
+          if (parsed.touch) {
+            devInfo.touchDev = parsed.touch.dev;
+            devInfo.touchMinX = parsed.touch.minX;
+            devInfo.touchMaxX = parsed.touch.maxX;
+            devInfo.touchMinY = parsed.touch.minY;
+            devInfo.touchMaxY = parsed.touch.maxY;
+          }
+          if (parsed.keyDev) devInfo.keyDev = parsed.keyDev;
+        } catch (_) {}
+      }
 
       $('dModel').textContent = model || 'Android Device';
       $('dDevice').textContent = device || 'unknown';
@@ -614,6 +669,10 @@
       $('phoneScreen').style.aspectRatio = `${physW} / ${physH}`;
 
       log(`[device] ${model} (${device}) · ${physW}×${physH} · ${devInfo.abi} · Slot ${slot || 'n/a'} · ${$('dRoot').textContent}`);
+      if (devInfo.touchDev) {
+        log(`[evdev] Touchscreen detected: ${devInfo.touchDev} (${devInfo.touchMinX}..${devInfo.touchMaxX} × ${devInfo.touchMinY}..${devInfo.touchMaxY}) — ANI/Recovery remote touch enabled!`);
+      }
+      await refreshAniRunningState();
       log('[mirror] Ready — click "Start Mirror" to view & control your phone live in the browser.');
     }
 
@@ -689,6 +748,51 @@
     let mirrorFrameCount = 0;
     let mirrorFpsTimer = null;
     let mirrorFramesTotal = 0;
+    let aniPollTimer = null;
+    let aniDetected = false;
+    let inputModeOverride = 'auto'; /* 'auto' | 'evdev' | 'android' */
+    let mtTrackId = 100;
+
+    function useEvdevInput() {
+      if (!devInfo.isRoot || !devInfo.touchDev) return false;
+      if (inputModeOverride === 'evdev') return true;
+      if (inputModeOverride === 'android') return false;
+      return devInfo.isRecovery || aniDetected;
+    }
+
+    function updateInputModeBadge() {
+      const el = $('btnInputMode');
+      const ev = useEvdevInput();
+      if (inputModeOverride === 'auto') {
+        el.textContent = ev ? 'INPUT: EVDEV (ANI)' : 'INPUT: ANDROID';
+      } else {
+        el.textContent = ev ? 'INPUT: EVDEV (LOCK)' : 'INPUT: ANDROID (LOCK)';
+      }
+      el.style.borderColor = ev ? '#42be65' : '';
+      el.style.color = ev ? '#42be65' : '';
+    }
+
+    async function refreshAniRunningState() {
+      if (!adb || !devInfo.isRoot) { aniDetected = false; updateInputModeBadge(); return; }
+      try {
+        const pid = await shellRoot('pidof aroma_installer 2>/dev/null || pgrep -f aroma_installer 2>/dev/null || true');
+        const nowRunning = pid.trim().length > 0;
+        if (nowRunning !== aniDetected) {
+          aniDetected = nowRunning;
+          log(nowRunning
+            ? `[evdev] AROMA-Next active (PID ${pid.trim().split(/\s+/)[0]}) -> switched browser touch to raw Linux evdev (${devInfo.touchDev || 'n/a'}).`
+            : '[evdev] AROMA-Next exited -> switched browser touch back to Android InputManager.');
+        }
+      } catch (_) {}
+      updateInputModeBadge();
+    }
+
+    $('btnInputMode').onclick = () => {
+      const order = ['auto', 'evdev', 'android'];
+      inputModeOverride = order[(order.indexOf(inputModeOverride) + 1) % order.length];
+      updateInputModeBadge();
+      log(`[input] Mode set to ${inputModeOverride.toUpperCase()} -> active: ${useEvdevInput() ? 'EVDEV (' + devInfo.touchDev + ')' : 'Android input'}`);
+    };
 
     function updateMirrorUi(active, badgeText) {
       const btn = $('btnMirrorToggle');
@@ -718,6 +822,7 @@
       mirrorActive = false;
       mirrorRunId++;
       if (mirrorFpsTimer) { clearInterval(mirrorFpsTimer); mirrorFpsTimer = null; }
+      if (aniPollTimer) { clearInterval(aniPollTimer); aniPollTimer = null; }
       if (mirrorSocket) {
         try { await mirrorSocket.close(); } catch (_) {}
         mirrorSocket = null;
@@ -996,6 +1101,10 @@
         mirrorFrameCount = 0;
         lastFpsTick = now;
       }, 1000);
+      refreshAniRunningState();
+      aniPollTimer = setInterval(() => {
+        if (mirrorActive && adb) refreshAniRunningState();
+      }, 2500);
 
       const canH264 = (typeof VideoDecoder !== 'undefined') && !devInfo.isRecovery && mode !== 'snapshot';
       if (canH264) {
@@ -1052,15 +1161,73 @@
       log(`[mirror] Saved live frame PNG (${mirrorCanvas.width}×${mirrorCanvas.height}).`);
     };
 
-    /* Interactive Touch, Drag & Wheel Injection -> Real Smartphone */
+    /* Interactive Touch, Drag & Wheel Injection -> Real Smartphone (Android InputManager + Raw Linux evdev for ANI/Recovery) */
     let inputQueue = Promise.resolve();
     let inputPending = 0;
-    function sendInputCmd(cmd) {
+    function sendInputCmd(cmd, asRoot = false) {
       if (!adb || inputPending >= 2) return;
       inputPending++;
       inputQueue = inputQueue.then(async () => {
-        try { await shell(cmd); } catch (_) {}
+        try {
+          if (asRoot) await shellRoot(cmd);
+          else await shell(cmd);
+        } catch (_) {}
       }).finally(() => { inputPending--; });
+    }
+
+    function toEvdevCoords(nx, ny) {
+      const tx = devInfo.touchMinX + Math.round(nx * (devInfo.touchMaxX - devInfo.touchMinX));
+      const ty = devInfo.touchMinY + Math.round(ny * (devInfo.touchMaxY - devInfo.touchMinY));
+      return {
+        tx: Math.max(devInfo.touchMinX, Math.min(devInfo.touchMaxX, tx)),
+        ty: Math.max(devInfo.touchMinY, Math.min(devInfo.touchMaxY, ty))
+      };
+    }
+
+    function sendEvdevTap(nx, ny) {
+      const { tx, ty } = toEvdevCoords(nx, ny);
+      const d = devInfo.touchDev;
+      mtTrackId = (mtTrackId % 30000) + 1;
+      const script = [
+        `d=${d}`,
+        `sendevent $d 3 47 0`,
+        `sendevent $d 3 57 ${mtTrackId}`,
+        `sendevent $d 1 330 1`,
+        `sendevent $d 3 53 ${tx}`,
+        `sendevent $d 3 54 ${ty}`,
+        `sendevent $d 0 0 0`,
+        `sleep 0.04 2>/dev/null || usleep 40000 2>/dev/null || true`,
+        `sendevent $d 1 330 0`,
+        `(sendevent -- $d 3 57 -1 2>/dev/null || sendevent $d 3 57 4294967295 2>/dev/null || true)`,
+        `sendevent $d 0 0 0`
+      ].join('; ');
+      sendInputCmd(script, true);
+    }
+
+    function sendEvdevSwipe(nx0, ny0, nx1, ny1) {
+      const p0 = toEvdevCoords(nx0, ny0);
+      const p1 = toEvdevCoords(nx1, ny1);
+      const d = devInfo.touchDev;
+      mtTrackId = (mtTrackId % 30000) + 1;
+      const steps = 6;
+      const lines = [
+        `d=${d}`,
+        `sendevent $d 3 47 0`,
+        `sendevent $d 3 57 ${mtTrackId}`,
+        `sendevent $d 1 330 1`,
+        `sendevent $d 3 53 ${p0.tx}`,
+        `sendevent $d 3 54 ${p0.ty}`,
+        `sendevent $d 0 0 0`
+      ];
+      for (let i = 1; i <= steps; i++) {
+        const f = i / steps;
+        const ix = Math.round(p0.tx + (p1.tx - p0.tx) * f);
+        const iy = Math.round(p0.ty + (p1.ty - p0.ty) * f);
+        lines.push(`sleep 0.016 2>/dev/null || usleep 16000 2>/dev/null || true`);
+        lines.push(`sendevent $d 3 53 ${ix}; sendevent $d 3 54 ${iy}; sendevent $d 0 0 0`);
+      }
+      lines.push(`sendevent $d 1 330 0; (sendevent -- $d 3 57 -1 2>/dev/null || sendevent $d 3 57 4294967295 2>/dev/null || true); sendevent $d 0 0 0`);
+      sendInputCmd(lines.join('; '), true);
     }
 
     function showTouchRipple(clientX, clientY) {
@@ -1079,6 +1246,7 @@
       const nx = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
       const ny = Math.max(0, Math.min(1, (clientY - r.top) / Math.max(1, r.height)));
       return {
+        nx, ny,
         x: Math.round(nx * (devInfo.physW || mirrorCanvas.width)),
         y: Math.round(ny * (devInfo.physH || mirrorCanvas.height))
       };
@@ -1098,10 +1266,12 @@
       const end = mapCanvasToDevice(e.clientX, e.clientY);
       const dist = Math.hypot(e.clientX - dragStart.cx, e.clientY - dragStart.cy);
       const dur = Math.max(80, Math.min(600, Math.round(performance.now() - dragStart.t)));
-      if (dist < 14) {
-        sendInputCmd(`input tap ${end.x} ${end.y}`);
+      if (useEvdevInput()) {
+        if (dist < 14) sendEvdevTap(end.nx, end.ny);
+        else sendEvdevSwipe(dragStart.nx, dragStart.ny, end.nx, end.ny);
       } else {
-        sendInputCmd(`input swipe ${dragStart.x} ${dragStart.y} ${end.x} ${end.y} ${dur}`);
+        if (dist < 14) sendInputCmd(`input tap ${end.x} ${end.y}`);
+        else sendInputCmd(`input swipe ${dragStart.x} ${dragStart.y} ${end.x} ${end.y} ${dur}`);
       }
       dragStart = null;
     });
@@ -1109,16 +1279,28 @@
     mirrorCanvas.addEventListener('wheel', (e) => {
       if (!adb || !mirrorActive) return;
       e.preventDefault();
-      const cx = Math.round((devInfo.physW || 1080) / 2);
-      const cy = Math.round((devInfo.physH || 2400) / 2);
-      const delta = e.deltaY > 0 ? -360 : 360;
-      sendInputCmd(`input swipe ${cx} ${cy} ${cx} ${Math.max(80, Math.min((devInfo.physH || 2400) - 80, cy + delta))} 150`);
+      if (useEvdevInput()) {
+        const dy = e.deltaY > 0 ? -0.22 : 0.22;
+        sendEvdevSwipe(0.5, 0.5, 0.5, Math.max(0.1, Math.min(0.9, 0.5 + dy)));
+      } else {
+        const cx = Math.round((devInfo.physW || 1080) / 2);
+        const cy = Math.round((devInfo.physH || 2400) / 2);
+        const delta = e.deltaY > 0 ? -360 : 360;
+        sendInputCmd(`input swipe ${cx} ${cy} ${cx} ${Math.max(80, Math.min((devInfo.physH || 2400) - 80, cy + delta))} 150`);
+      }
     }, { passive: false });
 
+    const ANDROID_TO_LINUX_KEY = { '4': 158, '3': 102, '26': 116, '25': 114, '24': 115 };
     document.querySelectorAll('.nav-key').forEach(btn => {
       btn.onclick = () => {
         if (!adb) return;
-        sendInputCmd(`input keyevent ${btn.dataset.key}`);
+        const k = btn.dataset.key;
+        if (useEvdevInput() && devInfo.keyDev && ANDROID_TO_LINUX_KEY[k]) {
+          const lk = ANDROID_TO_LINUX_KEY[k];
+          sendInputCmd(`d=${devInfo.keyDev}; sendevent $d 1 ${lk} 1; sendevent $d 0 0 0; sleep 0.04 2>/dev/null || true; sendevent $d 1 ${lk} 0; sendevent $d 0 0 0`, true);
+        } else {
+          sendInputCmd(`input keyevent ${k}`);
+        }
       };
     });
 
@@ -1199,6 +1381,8 @@
         setProgress(100, 'Launching AROMA-Next Touch GUI on device screen...');
         log(`[launch] Starting ${binName} with ${selectedPkg.name}...`);
         await shell(fullCmd);
+        aniDetected = true;
+        updateInputModeBadge();
         log('[ok] AROMA-Next-Installer is now LIVE on your smartphone screen!');
         if (!mirrorActive && adb) startMirror();
       } catch (e) {
@@ -1211,6 +1395,8 @@
       try {
         const cmd = devInfo.isDirectRoot ? 'pkill -TERM aroma_installer || true' : 'su -c "pkill -TERM aroma_installer || true"';
         await shell(cmd);
+        aniDetected = false;
+        updateInputModeBadge();
         log('[ok] Sent SIGTERM to aroma_installer (WakeLock & brightness restored).');
       } catch (e) { log('[error] ' + e.message); }
     };
