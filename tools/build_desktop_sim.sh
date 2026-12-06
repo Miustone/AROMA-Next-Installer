@@ -51,7 +51,7 @@ SRCS=(
 )
 
 echo "[ani-sim] Compiling ${#SRCS[@]} translation units -> $OUT"
-gcc -O2 -std=gnu11 \
+gcc -O2 -std=gnu11 -funsigned-char \
   -DANI_DESKTOP_SIM -D_AROMA_NODEBUG -DFT2_BUILD_LIBRARY=1 -DDARWIN_NO_CARBON -DPNG_ARM_NEON_OPT=0 \
   -DAROMA_NAME='"AROMA-Next-Installer"' \
   -DAROMA_VERSION="\"$VER\"" \

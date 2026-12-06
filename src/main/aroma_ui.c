@@ -168,9 +168,9 @@ byte aui_start() {
   
   if (script_installer.sz > 3) {
     //-- Check UTF-8 File Header
-    if ((script_data[0] == 0xEF) &&
-        (script_data[1] == 0xBB) &&
-        (script_data[2] == 0xBF)) {
+    if (((unsigned char) script_data[0] == 0xEF) &&
+        ((unsigned char) script_data[1] == 0xBB) &&
+        ((unsigned char) script_data[2] == 0xBF)) {
       script_data += 3;
       LOGS("aroma-config was UTF-8\n");
     }
