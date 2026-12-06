@@ -1,27 +1,2 @@
-##
-# AROMA-Next-Installer — Sample updater-script (Safe No-Op Simulation)
-# Replace these steps with your actual ROM / Kernel / Mod installation logic.
-##
-
-ui_print("@AROMA-Next-Installer");
-ui_print("Sample installation script (safe preview mode — no partitions modified).");
-ui_print(" ");
-
-set_progress(0.15);
-ui_print("@Checking Environment");
-ui_print("  Verifying target package and permissions...");
-run_program("/sbin/sh", "-c", "sleep 1");
-
-set_progress(0.50);
-ui_print("@Applying Configuration");
-ui_print("  Reading user selections from /tmp/aroma/...");
-run_program("/sbin/sh", "-c", "sleep 1");
-
-set_progress(0.85);
-ui_print("@Finalizing");
-ui_print("  Cleaning up temporary installer files...");
-run_program("/sbin/sh", "-c", "sleep 1");
-
-set_progress(1.0);
-ui_print("@Finished");
-ui_print("Sample installation completed cleanly.");
+# AROMA-Next-Installer (ANI) — Legacy Recovery Compatibility Stub
+# Actual installation logic lives in META-INF/com/google/android/update-binary-installer (POSIX shell).

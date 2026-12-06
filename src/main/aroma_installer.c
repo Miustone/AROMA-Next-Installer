@@ -500,11 +500,16 @@ static void * aroma_install_package(void * cookie) {
       dup2(pipefd[1], STDERR_FILENO);
       close(pipefd[0]);
       execv(binary, argscmd);
-      /* Fallback: if binary is a shell script without executable interpreter path, try /system/bin/sh */
+      /* Fallback: if binary is a shell script without executable interpreter path, try system/recovery/ANI BusyBox sh */
       char * sh_args[6] = { (char *) "/system/bin/sh", binary, getArgv(0), pipestr, getArgv(1), NULL };
       execv("/system/bin/sh", sh_args);
       char * sbin_args[6] = { (char *) "/sbin/sh", binary, getArgv(0), pipestr, getArgv(1), NULL };
       execv("/sbin/sh", sbin_args);
+      const char * ani_bb = getenv("ANI_BUSYBOX");
+      if (ani_bb && ani_bb[0]) {
+        char * bb_args[7] = { (char *) ani_bb, (char *) "sh", binary, getArgv(0), pipestr, getArgv(1), NULL };
+        execv(ani_bb, bb_args);
+      }
       _exit(127);
     }
 
