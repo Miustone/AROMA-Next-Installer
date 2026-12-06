@@ -17,16 +17,21 @@ import android.view.SurfaceControl;
 
 import java.io.BufferedInputStream;
 import java.io.EOFException;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.HttpsURLConnection;
 
 /**
  * Minimal root app_process bridge enabling AROMA-Next-Installer's native Touch GUI
@@ -324,7 +329,75 @@ public final class AniBridge {
         return surface.lockCanvas(null);
     }
 
+    private static int fetchHttpsUrl(String urlStr, String destPath) {
+        if (urlStr == null || !urlStr.startsWith("https://") || destPath == null || destPath.isEmpty()) {
+            return 2;
+        }
+        String current = urlStr;
+        for (int hops = 0; hops < 8; hops++) {
+            HttpsURLConnection conn = null;
+            try {
+                URL u = new URL(current);
+                if (!"https".equalsIgnoreCase(u.getProtocol())) {
+                    return 3;
+                }
+                conn = (HttpsURLConnection) u.openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(180000);
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("User-Agent", "AROMA-Next-Installer/26.12");
+                conn.setRequestProperty("Accept-Encoding", "identity");
+
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_SEE_OTHER
+                        || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc == null || loc.isEmpty()) {
+                        return 4;
+                    }
+                    URL nextUrl = new URL(u, loc);
+                    if (!"https".equalsIgnoreCase(nextUrl.getProtocol())) {
+                        return 3;
+                    }
+                    current = nextUrl.toString();
+                    continue;
+                }
+                if (code != HttpURLConnection.HTTP_OK) {
+                    if (DEBUG) System.err.println("AniBridge fetch HTTP " + code + " for " + current);
+                    return (code >= 400 && code < 600) ? (code - 300) : 5;
+                }
+
+                File outFile = new File(destPath);
+                try (InputStream in = new BufferedInputStream(conn.getInputStream(), 16384);
+                     FileOutputStream fos = new FileOutputStream(outFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) >= 0) {
+                        if (n > 0) fos.write(buf, 0, n);
+                    }
+                    fos.flush();
+                }
+                return 0;
+            } catch (Throwable t) {
+                if (DEBUG) System.err.println("AniBridge fetch error: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+                return 6;
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+        return 7;
+    }
+
     public static void main(String[] args) {
+        if (args != null && args.length >= 3 && "--fetch".equals(args[0])) {
+            System.exit(fetchHttpsUrl(args[1], args[2]));
+            return;
+        }
         if (Build.VERSION.SDK_INT < 29) {
             System.out.println("ERR UNSUPPORTED_SDK");
             System.out.flush();

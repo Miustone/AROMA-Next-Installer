@@ -44,6 +44,91 @@
 
 static char ani_net_iface_buf[96]   = "none";
 static char ani_net_detail_buf[256] = "Not checked yet";
+static char ani_busybox_path_buf[256] = "";
+
+/*
+ * Ensure ANI's bundled modern NDK BusyBox is extracted and exported as $ANI_BUSYBOX.
+ * Prepends ONLY the dedicated ani_bin/ directory (containing solely the `busybox`
+ * binary, zero applet symlinks) to $PATH so `busybox <applet>` always resolves to
+ * ANI's modern BusyBox without overriding native Recovery/Android system binaries.
+ */
+const char * ani_busybox_ensure(void) {
+  if (ani_busybox_path_buf[0] && access(ani_busybox_path_buf, X_OK) == 0) {
+    return ani_busybox_path_buf;
+  }
+
+  const char * env_bb = getenv("ANI_BUSYBOX");
+  if (env_bb && env_bb[0] && access(env_bb, X_OK) == 0) {
+    snprintf(ani_busybox_path_buf, sizeof(ani_busybox_path_buf), "%s", env_bb);
+    return ani_busybox_path_buf;
+  }
+
+  char bin_dir[224];
+  char dst_bb[256];
+  snprintf(bin_dir, sizeof(bin_dir), "%s/ani_bin", AROMA_TMP);
+  snprintf(dst_bb, sizeof(dst_bb), "%s/busybox", bin_dir);
+
+  if (access(dst_bb, X_OK) != 0) {
+    mkdir(bin_dir, 0755);
+    static const char * const zip_candidates[] = {
+#if defined(__aarch64__)
+      "META-INF/com/google/android/bin/busybox-arm64",
+      "META-INF/com/google/android/bin/busybox-arm32",
+#elif defined(__arm__)
+      "META-INF/com/google/android/bin/busybox-arm32",
+#elif defined(__x86_64__)
+      "META-INF/com/google/android/bin/busybox-x86_64",
+#endif
+      "META-INF/com/google/android/bin/busybox",
+      NULL
+    };
+    int i;
+    for (i = 0; zip_candidates[i] != NULL; i++) {
+      if (az_extract(zip_candidates[i], dst_bb)) {
+        chmod(dst_bb, 0755);
+        if (access(dst_bb, X_OK) == 0) {
+          break;
+        }
+        unlink(dst_bb);
+      }
+    }
+  }
+
+  if (access(dst_bb, X_OK) == 0) {
+    snprintf(ani_busybox_path_buf, sizeof(ani_busybox_path_buf), "%s", dst_bb);
+    setenv("ANI_BUSYBOX", ani_busybox_path_buf, 1);
+    setenv("ANI_BIN_DIR", bin_dir, 1);
+    const char * old_path = getenv("PATH");
+    if (!old_path || !old_path[0]) {
+      setenv("PATH", bin_dir, 1);
+    }
+    else if (strstr(old_path, bin_dir) == NULL) {
+      char new_path[2048];
+      snprintf(new_path, sizeof(new_path), "%s:%s", bin_dir, old_path);
+      setenv("PATH", new_path, 1);
+    }
+    return ani_busybox_path_buf;
+  }
+
+  /* Legacy ZIP fallback: detect Root Manager or Recovery BusyBox */
+  static const char * const sys_candidates[] = {
+    "/data/adb/magisk/busybox",
+    "/data/adb/ksu/bin/busybox",
+    "/data/adb/ap/bin/busybox",
+    "/sbin/busybox",
+    "/system/bin/busybox",
+    NULL
+  };
+  int j;
+  for (j = 0; sys_candidates[j] != NULL; j++) {
+    if (access(sys_candidates[j], X_OK) == 0) {
+      snprintf(ani_busybox_path_buf, sizeof(ani_busybox_path_buf), "%s", sys_candidates[j]);
+      setenv("ANI_BUSYBOX", ani_busybox_path_buf, 1);
+      return ani_busybox_path_buf;
+    }
+  }
+  return NULL;
+}
 
 static byte ani_net_safe_ifname(const char * name) {
   if (!name || !name[0] || strlen(name) > 31) return 0;
@@ -195,23 +280,42 @@ static void ani_net_scan_ifaces(char * wired_out, size_t wired_sz,
 
 static void ani_net_try_bringup_wired(const char * ifname) {
   if (!ani_net_safe_ifname(ifname)) return;
-  char cmd[256];
+  const char * bb = ani_busybox_ensure();
+  char cmd[512];
 
   /* Bring link UP */
-  snprintf(cmd, sizeof(cmd),
-           "(ip link set %s up 2>/dev/null || ifconfig %s up 2>/dev/null) >/dev/null 2>&1",
-           ifname, ifname);
+  if (bb && bb[0]) {
+    snprintf(cmd, sizeof(cmd),
+             "(ip link set %s up 2>/dev/null || ifconfig %s up 2>/dev/null || "
+             "\"%s\" ip link set %s up 2>/dev/null || \"%s\" ifconfig %s up 2>/dev/null) >/dev/null 2>&1",
+             ifname, ifname, bb, ifname, bb, ifname);
+  }
+  else {
+    snprintf(cmd, sizeof(cmd),
+             "(ip link set %s up 2>/dev/null || ifconfig %s up 2>/dev/null) >/dev/null 2>&1",
+             ifname, ifname);
+  }
   (void) system(cmd);
 
   /* Brief settle for USB-C Ethernet PHY negotiation */
   usleep(350000);
 
-  /* Attempt DHCP lease via whichever client recovery ships */
-  snprintf(cmd, sizeof(cmd),
-           "(udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
-           "busybox udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
-           "dhcpcd -1 -t 5 %s 2>/dev/null) >/dev/null 2>&1",
-           ifname, ifname, ifname);
+  /* Attempt DHCP lease via ANI bundled BusyBox or recovery DHCP client */
+  if (bb && bb[0]) {
+    snprintf(cmd, sizeof(cmd),
+             "(\"%s\" udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
+             "udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
+             "busybox udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
+             "dhcpcd -1 -t 5 %s 2>/dev/null) >/dev/null 2>&1",
+             bb, ifname, ifname, ifname, ifname);
+  }
+  else {
+    snprintf(cmd, sizeof(cmd),
+             "(udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
+             "busybox udhcpc -i %s -n -q -t 3 -T 1 2>/dev/null || "
+             "dhcpcd -1 -t 5 %s 2>/dev/null) >/dev/null 2>&1",
+             ifname, ifname, ifname);
+  }
   (void) system(cmd);
 
   ani_net_ensure_resolv_conf();
@@ -327,6 +431,34 @@ static int ani_net_exec_client(char * const argv[]) {
   return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
+static byte ani_net_part_ok(const char * part) {
+  struct stat st;
+  return (stat(part, &st) == 0 && st.st_size > 0) ? 1 : 0;
+}
+
+static int ani_net_try_busybox_wget(const char * bb_bin, const char * url, const char * part) {
+  if (!bb_bin || !bb_bin[0]) return 127;
+  if (bb_bin[0] == '/' && access(bb_bin, X_OK) != 0) return 127;
+  unlink(part);
+  char * argv_nocheck[] = {
+    (char *) bb_bin, (char *) "wget", (char *) "--no-check-certificate",
+    (char *) "-q", (char *) "-T", (char *) "30",
+    (char *) "-O", (char *) part, (char *) url, NULL
+  };
+  int rc = ani_net_exec_client(argv_nocheck);
+  if (rc == 0 && ani_net_part_ok(part)) return 0;
+  if (rc == 127) return 127;
+
+  /* Some minimal busybox builds omit --no-check-certificate or -T */
+  unlink(part);
+  char * argv_plain[] = {
+    (char *) bb_bin, (char *) "wget", (char *) "-q",
+    (char *) "-O", (char *) part, (char *) url, NULL
+  };
+  int rc2 = ani_net_exec_client(argv_plain);
+  return (rc2 == 0 && ani_net_part_ok(part)) ? 0 : rc;
+}
+
 byte ani_net_download_file(const char * url, const char * dest_path,
                            const char * expected_sha256,
                            char * err_out, size_t err_sz) {
@@ -351,37 +483,94 @@ byte ani_net_download_file(const char * url, const char * dest_path,
   unlink(part);
 
   int rc = 127;
-  /* 1. Prefer curl with strict HTTPS + TLS 1.2+ */
-  {
-    char * argv[] = {
-      (char *) "curl", (char *) "--proto", (char *) "=https",
-      (char *) "--tlsv1.2", (char *) "--fail", (char *) "--location",
-      (char *) "--connect-timeout", (char *) "15",
-      (char *) "--max-time", (char *) "180",
-      (char *) "-sS", (char *) "-o", part, (char *) url, NULL
-    };
-    rc = ani_net_exec_client(argv);
-  }
-  /* 2. Fallback: wget / busybox wget / toybox wget */
-  if (rc == 127) {
-    char * argv[] = { (char *) "wget", (char *) "-q", (char *) "-O", part, (char *) url, NULL };
-    rc = ani_net_exec_client(argv);
-  }
-  if (rc == 127) {
-    char * argv[] = { (char *) "busybox", (char *) "wget", (char *) "-q", (char *) "-O", part, (char *) url, NULL };
-    rc = ani_net_exec_client(argv);
-  }
-  if (rc == 127) {
-    char * argv[] = { (char *) "toybox", (char *) "wget", (char *) "-O", part, (char *) url, NULL };
-    rc = ani_net_exec_client(argv);
+  byte had_client = 0;
+  byte ok = 0;
+
+  /* 1. Android BOOTMODE=1 primary: Native AniBridge --fetch (BoringSSL TLS 1.3 + Android System CA Store) */
+  if (ag_android_is_booted_env()) {
+    rc = ag_android_fetch_url(url, part);
+    if (rc != 127) had_client = 1;
+    if (rc == 0 && ani_net_part_ok(part)) ok = 1;
   }
 
-  struct stat st;
-  if (rc != 0 || stat(part, &st) != 0 || st.st_size <= 0) {
+  /* 2. System/Recovery curl with strict HTTPS + TLS 1.2+ */
+  if (!ok) {
+    static const char * const curl_bins[] = {
+      "curl", "/sbin/curl", "/system/bin/curl", "/vendor/bin/curl", NULL
+    };
+    int i;
+    for (i = 0; !ok && curl_bins[i] != NULL; i++) {
+      if (curl_bins[i][0] == '/' && access(curl_bins[i], X_OK) != 0) continue;
+      unlink(part);
+      char * argv[] = {
+        (char *) curl_bins[i], (char *) "--proto", (char *) "=https",
+        (char *) "--tlsv1.2", (char *) "--fail", (char *) "--location",
+        (char *) "--connect-timeout", (char *) "15",
+        (char *) "--max-time", (char *) "180",
+        (char *) "-sS", (char *) "-o", part, (char *) url, NULL
+      };
+      int r = ani_net_exec_client(argv);
+      if (r != 127) { had_client = 1; rc = r; }
+      if (r == 0 && ani_net_part_ok(part)) ok = 1;
+    }
+  }
+
+  /* 3. ANI bundled modern static NDK BusyBox (Bionic DNS + built-in TLS) */
+  if (!ok) {
+    const char * bb = ani_busybox_ensure();
+    if (bb && bb[0]) {
+      int r = ani_net_try_busybox_wget(bb, url, part);
+      if (r != 127) { had_client = 1; rc = r; }
+      if (r == 0 && ani_net_part_ok(part)) ok = 1;
+    }
+  }
+
+  /* 4. Root-manager & Recovery BusyBox / wget / toybox fallbacks */
+  if (!ok) {
+    static const char * const bb_bins[] = {
+      "/data/adb/magisk/busybox",
+      "/data/adb/ksu/bin/busybox",
+      "/data/adb/ap/bin/busybox",
+      "/sbin/busybox",
+      "/system/bin/busybox",
+      "busybox",
+      NULL
+    };
+    int i;
+    for (i = 0; !ok && bb_bins[i] != NULL; i++) {
+      int r = ani_net_try_busybox_wget(bb_bins[i], url, part);
+      if (r != 127) { had_client = 1; rc = r; }
+      if (r == 0 && ani_net_part_ok(part)) ok = 1;
+    }
+  }
+  if (!ok) {
+    static const char * const wget_bins[] = { "wget", "/sbin/wget", "/system/bin/wget", NULL };
+    int i;
+    for (i = 0; !ok && wget_bins[i] != NULL; i++) {
+      if (wget_bins[i][0] == '/' && access(wget_bins[i], X_OK) != 0) continue;
+      unlink(part);
+      char * argv[] = { (char *) wget_bins[i], (char *) "-q", (char *) "-O", part, (char *) url, NULL };
+      int r = ani_net_exec_client(argv);
+      if (r != 127) { had_client = 1; rc = r; }
+      if (r == 0 && ani_net_part_ok(part)) ok = 1;
+    }
+  }
+  if (!ok) {
+    unlink(part);
+    char * argv[] = { (char *) "toybox", (char *) "wget", (char *) "-O", part, (char *) url, NULL };
+    int r = ani_net_exec_client(argv);
+    if (r == 0 && ani_net_part_ok(part)) {
+      had_client = 1;
+      rc = 0;
+      ok = 1;
+    }
+  }
+
+  if (!ok) {
     unlink(part);
     if (err_out) {
-      snprintf(err_out, err_sz, (rc == 127)
-               ? "No HTTPS client (curl/wget/busybox) available in environment."
+      snprintf(err_out, err_sz, (!had_client)
+               ? "No HTTPS client (AniBridge/curl/busybox) available in environment."
                : "HTTPS download failed (exit code %d).", rc);
     }
     return 0;

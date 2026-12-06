@@ -543,3 +543,83 @@ void ag_android_close(void) {
   ag_and_cleanup_unlocked();
   pthread_mutex_unlock(&g_and_lock);
 }
+
+/* Native Android TLS 1.3 + System-CA HTTPS downloader via AniBridge --fetch (BOOTMODE=1) */
+int ag_android_fetch_url(const char * url, const char * dest_path) {
+  if (!url || !dest_path || !url[0] || !dest_path[0]) return 2;
+  if (!ag_android_is_booted_env()) return 127;
+
+  const char * app_proc = ag_and_pick_app_process();
+  if (!app_proc) return 127;
+
+  char jar_path[256] = "";
+  int owned_jar = 0;
+
+  pthread_mutex_lock(&g_and_lock);
+  if (g_and_jar_path[0] && access(g_and_jar_path, R_OK) == 0) {
+    snprintf(jar_path, sizeof(jar_path), "%s", g_and_jar_path);
+  }
+  pthread_mutex_unlock(&g_and_lock);
+
+  if (!jar_path[0]) {
+    char workdir[128];
+    if (!ag_and_pick_workdir(workdir, sizeof(workdir))) return 127;
+    snprintf(jar_path, sizeof(jar_path), "%s/ani_fetch_%d.jar", workdir, (int) getpid());
+    unlink(jar_path);
+    int jfd = open(jar_path, O_CREAT | O_WRONLY | O_TRUNC | O_CLOEXEC, 0644);
+    if (jfd < 0) return 127;
+    if (ag_and_write_all(jfd, ani_bridge_jar_data, (size_t) ani_bridge_jar_len) != 0) {
+      close(jfd);
+      unlink(jar_path);
+      return 127;
+    }
+    close(jfd);
+    chmod(jar_path, 0444);
+    owned_jar = 1;
+  }
+
+  pid_t pid = fork();
+  if (pid < 0) {
+    if (owned_jar) {
+      chmod(jar_path, 0600);
+      unlink(jar_path);
+    }
+    return -1;
+  }
+  if (pid == 0) {
+    int devnull = open("/dev/null", O_RDWR);
+    if (devnull >= 0) {
+      dup2(devnull, STDIN_FILENO);
+      dup2(devnull, STDOUT_FILENO);
+      if (!getenv("AROMA_ANDROID_DEBUG")) {
+        dup2(devnull, STDERR_FILENO);
+      }
+      close(devnull);
+    }
+    ag_and_load_init_environ();
+    setenv("CLASSPATH", jar_path, 1);
+
+    char * argv_exec[] = {
+      (char *) app_proc,
+      (char *) "/system/bin",
+      (char *) "com.aroma.next.AniBridge",
+      (char *) "--fetch",
+      (char *) url,
+      (char *) dest_path,
+      NULL
+    };
+    execv(app_proc, argv_exec);
+    _exit(127);
+  }
+
+  int status = 0;
+  int rc = 1;
+  if (waitpid(pid, &status, 0) >= 0 && WIFEXITED(status)) {
+    rc = WEXITSTATUS(status);
+  }
+  if (owned_jar) {
+    chmod(jar_path, 0600);
+    unlink(jar_path);
+  }
+  return rc;
+}

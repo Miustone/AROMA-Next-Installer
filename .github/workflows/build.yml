@@ -76,6 +76,42 @@ jobs:
           cp libs/arm64-v8a/aroma_installer out/bin/aroma_installer-arm64
           cp libs/armeabi-v7a/aroma_installer out/bin/aroma_installer-arm32
 
+      - name: Fetch Pinned Static NDK BusyBox (arm64 + arm32)
+        run: |
+          python3 - << 'PY'
+          import hashlib, os, urllib.request, zipfile
+
+          APK_URL = "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk"
+          APK_SHA = "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7"
+          ENTRIES = {
+              "lib/arm64-v8a/libbusybox.so": (
+                  "out/bin/busybox-arm64",
+                  "4d60ab3f5a59ebb2ca863f2f514e6924401b581e9b64f602665c008177626651",
+              ),
+              "lib/armeabi-v7a/libbusybox.so": (
+                  "out/bin/busybox-arm32",
+                  "7edf6024ed2305dc7bc5d91bad6a8f0ebffbecdd41b8a861d0ced297a5ea1b6d",
+              ),
+          }
+
+          apk_path = "/tmp/magisk-busybox.apk"
+          urllib.request.urlretrieve(APK_URL, apk_path)
+          got_apk = hashlib.sha256(open(apk_path, "rb").read()).hexdigest()
+          assert got_apk == APK_SHA, f"APK SHA-256 mismatch: {got_apk}"
+
+          os.makedirs("out/bin", exist_ok=True)
+          with zipfile.ZipFile(apk_path) as zf:
+              for src, (dst, expected_sha) in ENTRIES.items():
+                  raw = zf.read(src)
+                  got = hashlib.sha256(raw).hexdigest()
+                  assert got == expected_sha, f"{src} SHA-256 mismatch: {got}"
+                  with open(dst, "wb") as f:
+                      f.write(raw)
+                  os.chmod(dst, 0o755)
+                  print(f"Verified {dst} ({len(raw)} bytes, sha256={got[:16]}...)")
+          os.remove(apk_path)
+          PY
+
       - name: Package flashable ZIPs
         run: |
           mkdir -p dist staging_rec staging_magisk staging_fm staging_demo
@@ -84,6 +120,8 @@ jobs:
           mkdir -p staging_rec/META-INF/com/google/android/bin
           cp out/bin/aroma_installer-arm64 staging_rec/META-INF/com/google/android/bin/
           cp out/bin/aroma_installer-arm32 staging_rec/META-INF/com/google/android/bin/
+          cp out/bin/busybox-arm64 staging_rec/META-INF/com/google/android/bin/
+          cp out/bin/busybox-arm32 staging_rec/META-INF/com/google/android/bin/
           (cd staging_rec && zip -r9 ../dist/AROMA-Next-Installer.zip .)
 
           cp -r staging_rec/* staging_magisk/
@@ -224,6 +262,8 @@ jobs:
             dist/AROMA-Next-Demo.zip
             out/bin/aroma_installer-arm64
             out/bin/aroma_installer-arm32
+            out/bin/busybox-arm64
+            out/bin/busybox-arm32
 
   trigger-downstream:
     name: Trigger Downstream aroma-next-action Rebuilds

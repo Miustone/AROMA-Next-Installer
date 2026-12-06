@@ -912,6 +912,7 @@ byte ani_audio_reprobe_now(void);
 void ani_audio_play(const char * spec);
 void ani_audio_preview_pack(const char * pack_id);
 byte ani_sound_pack_exists(const char * pack_id);
+const char * ani_busybox_ensure(void);
 byte ani_net_probe(byte try_bringup, char * iface_out, size_t iface_sz);
 const char * ani_net_last_iface(void);
 const char * ani_net_last_detail(void);
@@ -1139,6 +1140,7 @@ void ag_android_emergency_close(void);
 void ag_drm_emergency_close(void);
 void a_emergency_resume_ancestors(void);
 void ag_android_close(void);
+int  ag_android_fetch_url(const char * url, const char * dest_path);
 
 //**********[ AROMA LOGGING ]**********//
 #define _AROMA_DEBUG_TAG "aroma"

@@ -553,8 +553,8 @@ aroma_net_check() {
     done
     if [ -n "$iface" ]; then
       ui_print "- [ANI] USB-C LAN adapter detected ($iface), requesting DHCP..."
-      (ip link set "$iface" up 2>/dev/null || ifconfig "$iface" up 2>/dev/null) || true
-      (udhcpc -i "$iface" -n -q -t 3 -T 1 2>/dev/null || busybox udhcpc -i "$iface" -n -q -t 3 -T 1 2>/dev/null || dhcpcd -1 -t 5 "$iface" 2>/dev/null) || true
+      (ip link set "$iface" up 2>/dev/null || ifconfig "$iface" up 2>/dev/null || { [ -x "$ANI_BUSYBOX" ] && "$ANI_BUSYBOX" ip link set "$iface" up 2>/dev/null; }) || true
+      ({ [ -x "$ANI_BUSYBOX" ] && "$ANI_BUSYBOX" udhcpc -i "$iface" -n -q -t 3 -T 1 2>/dev/null; } || udhcpc -i "$iface" -n -q -t 3 -T 1 2>/dev/null || busybox udhcpc -i "$iface" -n -q -t 3 -T 1 2>/dev/null || dhcpcd -1 -t 5 "$iface" 2>/dev/null) || true
       [ ! -s /etc/resolv.conf ] && printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf 2>/dev/null || true
       if command -v ping >/dev/null 2>&1 && ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
         ui_print "- [ANI] Online via USB-C LAN ($iface)"

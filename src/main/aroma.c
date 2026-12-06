@@ -494,6 +494,7 @@ run_volkey_fallback:
   if (a_volkey_mode()) {
     setenv("AROMA_VOLKEY", "1", 1);
     if (az_init(arg_zip)) {
+      ani_busybox_ensure();
       avk_init_input();
       if (aui_start()) {
         retval = 0;
@@ -534,6 +535,7 @@ run_volkey_fallback:
   LOGS("Open Archive\n");
   
   if (az_init(arg_zip)) {
+    ani_busybox_ensure();
     //-- Initializing All Resources
     LOGS("Initializing Resource\n");
     if (!a_init_all()) {

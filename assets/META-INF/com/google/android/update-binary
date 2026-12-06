@@ -38,6 +38,37 @@ TMPDIR="/tmp/aroma-next"
 rm -rf "$TMPDIR"
 mkdir -p "$TMPDIR"
 
+extract_ani_busybox() {
+  local bb_candidates c bb_dir="$TMPDIR/ani_bin"
+  case "$ARCH" in
+    aarch64|arm64*)
+      bb_candidates="META-INF/com/google/android/bin/busybox-arm64 META-INF/com/google/android/bin/busybox-arm32"
+      ;;
+    armv7*|armv8*|arm*)
+      bb_candidates="META-INF/com/google/android/bin/busybox-arm32"
+      ;;
+    x86_64|amd64)
+      bb_candidates="META-INF/com/google/android/bin/busybox-x86_64"
+      ;;
+    *)
+      bb_candidates=""
+      ;;
+  esac
+  for c in $bb_candidates; do
+    unzip -o "$ZIPFILE" "$c" -d "$TMPDIR" >/dev/null 2>&1
+    if [ -f "$TMPDIR/$c" ]; then
+      mkdir -p "$bb_dir"
+      mv -f "$TMPDIR/$c" "$bb_dir/busybox"
+      chmod 755 "$bb_dir/busybox"
+      export ANI_BUSYBOX="$bb_dir/busybox"
+      export ANI_BIN_DIR="$bb_dir"
+      export PATH="$bb_dir:$PATH"
+      break
+    fi
+  done
+}
+extract_ani_busybox
+
 extract_aroma_bin() {
   local candidates c
   case "$ARCH" in
