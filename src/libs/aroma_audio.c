@@ -27,6 +27,15 @@
  * - Non-blocking detached playback (trylock) so 60-120Hz touch UI never stutters.
  */
 
+#ifdef __EMSCRIPTEN__
+#include "../aroma.h"
+byte ani_audio_available(void) { return 0; }
+byte ani_audio_reprobe_now(void) { return 0; }
+void ani_audio_play(const char * spec) { (void) spec; }
+void ani_audio_preview_pack(const char * pack_id) { (void) pack_id; }
+byte ani_sound_pack_exists(const char * pack_id) { (void) pack_id; return 0; }
+#else
+
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -761,3 +770,4 @@ byte ani_sound_pack_exists(const char * pack_id) {
   if (az_entry_exists(zpath)) return 1;
   return 0;
 }
+#endif /* !__EMSCRIPTEN__ */
