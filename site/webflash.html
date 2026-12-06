@@ -436,7 +436,7 @@
                 <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
               </div>
 
-              <div class="term" id="adbTerm">[webflash v2.7.3] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
+              <div class="term" id="adbTerm">[webflash v2.7.4] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
             </div>
           </section>
 
@@ -733,11 +733,14 @@
     async function refreshAniRunningState() {
       if (!adb) { aniDetected = false; aniFifoPath = ''; updateInputModeBadge(); return; }
       try {
-        const probeCmd = 'PID=$(pidof aroma_installer aroma_installer-arm64 aroma_installer-arm32 2>/dev/null || true); FIFO=""; [ -p /data/local/tmp/ani_remote_input ] && FIFO=/data/local/tmp/ani_remote_input; [ -z "$FIFO" ] && [ -p /tmp/ani_remote_input ] && FIFO=/tmp/ani_remote_input; echo "$PID|$FIFO"';
-        const out = devInfo.isRoot ? await shellRoot(probeCmd) : await shell(probeCmd);
-        const parts = out.split('|');
-        const pid = (parts[0] || '').trim();
-        const fifo = (parts[1] || '').trim();
+        const pid = (await shell('pidof aroma_installer aroma_installer-arm64 aroma_installer-arm32 2>/dev/null || true')).trim();
+        let fifo = '';
+        if (devInfo.isRoot) {
+          fifo = (await shellRoot('test -p /data/local/tmp/ani_remote_input && echo /data/local/tmp/ani_remote_input || (test -p /tmp/ani_remote_input && echo /tmp/ani_remote_input || true)')).trim();
+        } else {
+          fifo = (await shell('test -p /data/local/tmp/ani_remote_input && echo /data/local/tmp/ani_remote_input || (test -p /tmp/ani_remote_input && echo /tmp/ani_remote_input || true)')).trim();
+        }
+        if (fifo && !fifo.startsWith('/')) fifo = '';
         const nowRunning = (pid.length > 0) || (fifo.length > 0);
         const changed = (nowRunning !== aniDetected) || (fifo !== aniFifoPath);
         aniDetected = nowRunning;
@@ -746,12 +749,14 @@
           if (aniFifoPath) {
             log(`[input] AROMA-Next active${pid ? ' (PID ' + pid.split(/\s+/)[0] + ')' : ''} -> native remote touch active (${aniFifoPath}).`);
           } else if (nowRunning) {
-            log(`[input] AROMA-Next active (PID ${pid.split(/\s+/)[0]}), older binary without remote FIFO — relaunch via "Launch Touch GUI Live" for browser touch.`);
+            log(`[input] AROMA-Next active (PID ${pid.split(/\s+/)[0]}), no remote FIFO found yet.`);
           } else {
             log('[input] Android OS active -> standard browser touch enabled.');
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        log('[input] Probe warning: ' + (e.message || e));
+      }
       updateInputModeBadge();
     }
 
@@ -1142,7 +1147,7 @@
 
     function sendAniFifoLine(line) {
       if (!aniFifoPath) return;
-      const cmd = `echo "${line}" > ${aniFifoPath}`;
+      const cmd = `echo ${line} > ${aniFifoPath}`;
       if (devInfo.isRoot) {
         sendInputCmd(devInfo.isDirectRoot ? cmd : `su -c '${cmd}'`);
       } else {
@@ -1300,7 +1305,9 @@
         setProgress(100, 'Launching AROMA-Next Touch GUI on device screen...');
         log(`[launch] Started ${binName} with ${selectedPkg.name}.`);
         log('[ok] AROMA-Next-Installer is now LIVE on your smartphone screen!');
-        setTimeout(() => refreshAniRunningState(), 1200);
+        setTimeout(() => refreshAniRunningState(), 900);
+        setTimeout(() => refreshAniRunningState(), 2200);
+        setTimeout(() => refreshAniRunningState(), 3800);
         if (!mirrorActive && adb) startMirror();
       } catch (e) {
         log('[error] Live launch failed: ' + (e.message || e));
