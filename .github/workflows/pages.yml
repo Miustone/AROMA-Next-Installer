@@ -6,6 +6,11 @@ on:
     paths:
       - 'site/**'
       - 'screenshots/**'
+      - 'src/**'
+      - 'include/**'
+      - 'assets/**'
+      - 'templates/demo/**'
+      - 'tools/build_wasm_sim.sh'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -27,6 +32,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+
+      - name: Build Live WebAssembly Simulator (ani-sim.wasm)
+        run: |
+          bash tools/build_wasm_sim.sh _site/wasm
 
       - name: Stage static site + screenshots
         run: |

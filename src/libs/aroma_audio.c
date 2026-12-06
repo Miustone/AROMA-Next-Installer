@@ -717,6 +717,10 @@ static void * ani_audio_play_thread(void * arg) {
 
 static void ani_audio_dispatch(const char * spec, const char * pack_override, byte ignore_mute) {
   if (!spec || !spec[0]) return;
+#ifdef __EMSCRIPTEN__
+  (void) spec; (void) pack_override; (void) ignore_mute;
+  return;
+#endif
   if (a_volkey_mode()) return;
   if (!ignore_mute && !ani_settings_get_sound()) return;
   if (!ani_audio_available()) return;

@@ -597,7 +597,9 @@ byte ag_init() {
   }
   //-- Refresh Draw Lock Thread
   ag_isrun = 1;
+#ifndef __EMSCRIPTEN__
   pthread_create(&ag_pthread, NULL, ag_thread, NULL);
+#endif
   //-- Init FreeType
   LOGS("Opening Freetype\n");
   aft_open();
@@ -605,7 +607,9 @@ byte ag_init() {
 }
 void ag_close_thread() {
   ag_isrun = 0;
+#ifndef __EMSCRIPTEN__
   pthread_join(ag_pthread, NULL);
+#endif
   // pthread_detach(ag_pthread);
 }
 color aAlphaB(color scl, byte l) {
@@ -1602,9 +1606,14 @@ void ag_sync_fade_wait(int frame) {
   ag_sync_fade_thread((void *)(intptr_t) frame);
 }
 void ag_sync_fade(int frame) {
+#ifdef __EMSCRIPTEN__
+  (void) frame;
+  ag_sync();
+#else
   pthread_t threadsyncfade;
   pthread_create(&threadsyncfade, NULL, ag_sync_fade_thread, (void *)(intptr_t) frame);
   pthread_detach(threadsyncfade);
+#endif
 }
 byte ag_blur_h(CANVAS * d, CANVAS * s, int radius) {
   if (radius < 1) {

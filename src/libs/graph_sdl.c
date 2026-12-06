@@ -28,6 +28,9 @@
 #ifdef ANI_DESKTOP_SIM
 
 #include <SDL2/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <linux/input.h>
 #include <png.h>
 #include <pthread.h>
@@ -37,6 +40,192 @@
 #include <time.h>
 #include <unistd.h>
 #include "../aroma.h"
+
+#ifdef __EMSCRIPTEN__
+/* Minimal stubs for Android/DRM hardware backends when compiled to WebAssembly */
+unsigned char ag_drm_init(int * a, int * b, int * c, unsigned char ** d, unsigned char * e) { (void)a;(void)b;(void)c;(void)d;(void)e; return 0; }
+unsigned char * ag_drm_backbuf(void) { return NULL; }
+int ag_drm_vrefresh(void) { return 60; }
+void ag_drm_flush(void) {}
+void ag_drm_close(void) {}
+void ag_drm_emergency_close(void) {}
+
+unsigned char ag_android_is_booted_env(void) { return 0; }
+unsigned char ag_android_is_active(void) { return 0; }
+unsigned char ag_android_init(int * a, int * b, int * c, unsigned char ** d, unsigned char * e) { (void)a;(void)b;(void)c;(void)d;(void)e; return 0; }
+int ag_android_vrefresh(void) { return 60; }
+unsigned char ag_android_has_tz(void) { return 0; }
+int ag_android_tz_offset_min(void) { return 0; }
+void ag_android_flush(void) {}
+unsigned char ag_android_play_pcm(const short * a, unsigned int b, unsigned int c, unsigned int d) { (void)a;(void)b;(void)c;(void)d; return 0; }
+void ag_android_keep_awake(void) {}
+unsigned char ag_android_set_brightness(int p) { (void)p; return 0; }
+void ag_android_emergency_close(void) {}
+void ag_android_close(void) {}
+int ag_android_fetch_url(const char * u, const char * d) { (void)u;(void)d; return 127; }
+
+static int  g_sim_req_w = 1080;
+static int  g_sim_req_h = 2400;
+static unsigned char * g_sdl_fb = NULL;
+static int g_sdl_w = 0;
+static int g_sdl_h = 0;
+static SDL_Window *   g_wasm_win = NULL;
+static SDL_Renderer * g_wasm_ren = NULL;
+static SDL_Texture *  g_wasm_tex = NULL;
+static int g_wasm_mouse_down = 0;
+
+void ag_sdl_set_config(int w, int h, const char * headless_png) {
+  (void) headless_png;
+  if (w >= 480 && w <= 4096 && h >= 480 && h <= 4096) {
+    g_sim_req_w = w;
+    g_sim_req_h = h;
+  }
+}
+
+EMSCRIPTEN_KEEPALIVE
+void ani_wasm_key(int keycode) {
+  ani_sim_post_key(keycode, 1);
+  ani_sim_post_key(keycode, 0);
+}
+
+unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
+                          unsigned char ** out_map, unsigned char * out_shifts) {
+  g_sdl_w = g_sim_req_w;
+  g_sdl_h = g_sim_req_h;
+  g_sdl_fb = (unsigned char *) calloc((size_t) g_sdl_w * (size_t) g_sdl_h, 4u);
+  if (!g_sdl_fb) return 0;
+
+  SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+  if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+    free(g_sdl_fb);
+    g_sdl_fb = NULL;
+    return 0;
+  }
+
+  g_wasm_win = SDL_CreateWindow("AROMA-Next Web Simulator",
+                                SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
+                                g_sdl_w, g_sdl_h, SDL_WINDOW_SHOWN);
+  if (!g_wasm_win) {
+    free(g_sdl_fb);
+    g_sdl_fb = NULL;
+    return 0;
+  }
+  g_wasm_ren = SDL_CreateRenderer(g_wasm_win, -1, SDL_RENDERER_ACCELERATED);
+  if (!g_wasm_ren) {
+    g_wasm_ren = SDL_CreateRenderer(g_wasm_win, -1, SDL_RENDERER_SOFTWARE);
+  }
+  g_wasm_tex = SDL_CreateTexture(g_wasm_ren, SDL_PIXELFORMAT_ABGR8888,
+                                 SDL_TEXTUREACCESS_STREAMING, g_sdl_w, g_sdl_h);
+  if (!g_wasm_ren || !g_wasm_tex) {
+    free(g_sdl_fb);
+    g_sdl_fb = NULL;
+    return 0;
+  }
+
+  *out_w = g_sdl_w;
+  *out_h = g_sdl_h;
+  *out_pitch = g_sdl_w * 4;
+  *out_map = g_sdl_fb;
+  out_shifts[0] = 0;
+  out_shifts[1] = 8;
+  out_shifts[2] = 16;
+  out_shifts[3] = 24;
+  return 1;
+}
+
+void ag_sdl_flush(void) {
+  if (!g_sdl_fb || !g_wasm_tex || !g_wasm_ren) return;
+  SDL_UpdateTexture(g_wasm_tex, NULL, g_sdl_fb, g_sdl_w * 4);
+  SDL_RenderClear(g_wasm_ren);
+  SDL_RenderCopy(g_wasm_ren, g_wasm_tex, NULL, NULL);
+  SDL_RenderPresent(g_wasm_ren);
+}
+
+void ag_sdl_wasm_pump(void) {
+  SDL_Event ev;
+  int cw = g_sdl_w, ch = g_sdl_h;
+  if (g_wasm_win) {
+    SDL_GetWindowSize(g_wasm_win, &cw, &ch);
+    if (cw < 1) cw = g_sdl_w;
+    if (ch < 1) ch = g_sdl_h;
+  }
+  while (SDL_PollEvent(&ev)) {
+    if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+      int fx = (int)((long long) ev.button.x * g_sdl_w / cw);
+      int fy = (int)((long long) ev.button.y * g_sdl_h / ch);
+      g_wasm_mouse_down = 1;
+      ani_sim_post_touch(fx, fy, 1);
+    }
+    else if (ev.type == SDL_MOUSEMOTION && g_wasm_mouse_down) {
+      int fx = (int)((long long) ev.motion.x * g_sdl_w / cw);
+      int fy = (int)((long long) ev.motion.y * g_sdl_h / ch);
+      ani_sim_post_touch(fx, fy, 2);
+    }
+    else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
+      int fx = (int)((long long) ev.button.x * g_sdl_w / cw);
+      int fy = (int)((long long) ev.button.y * g_sdl_h / ch);
+      g_wasm_mouse_down = 0;
+      ani_sim_post_touch(fx, fy, 0);
+    }
+    else if (ev.type == SDL_FINGERDOWN) {
+      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
+      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
+      ani_sim_post_touch(fx, fy, 1);
+    }
+    else if (ev.type == SDL_FINGERMOTION) {
+      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
+      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
+      ani_sim_post_touch(fx, fy, 2);
+    }
+    else if (ev.type == SDL_FINGERUP) {
+      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
+      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
+      ani_sim_post_touch(fx, fy, 0);
+    }
+    else if (ev.type == SDL_MOUSEWHEEL) {
+      int mx = 0, my = 0;
+      SDL_GetMouseState(&mx, &my);
+      int fx = (int)((long long) mx * g_sdl_w / cw);
+      int fy = (int)((long long) my * g_sdl_h / ch);
+      int dy = (ev.wheel.y > 0) ? (g_sdl_h / 9) : -(g_sdl_h / 9);
+      ani_sim_post_touch(fx, fy, 1);
+      ani_sim_post_touch(fx, fy + dy / 2, 2);
+      ani_sim_post_touch(fx, fy + dy, 2);
+      ani_sim_post_touch(fx, fy + dy, 0);
+    }
+    else if (ev.type == SDL_KEYDOWN) {
+      SDL_Keycode k = ev.key.keysym.sym;
+      if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE) {
+        ani_sim_post_key(KEY_BACK, 1);
+        ani_sim_post_key(KEY_BACK, 0);
+      }
+      else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
+        ani_sim_post_key(KEY_POWER, 1);
+        ani_sim_post_key(KEY_POWER, 0);
+      }
+      else if (k == SDLK_UP) {
+        ani_sim_post_key(KEY_VOLUMEUP, 1);
+        ani_sim_post_key(KEY_VOLUMEUP, 0);
+      }
+      else if (k == SDLK_DOWN) {
+        ani_sim_post_key(KEY_VOLUMEDOWN, 1);
+        ani_sim_post_key(KEY_VOLUMEDOWN, 0);
+      }
+    }
+  }
+  emscripten_sleep(16);
+}
+
+void ag_sdl_close(void) {
+  if (g_wasm_tex) { SDL_DestroyTexture(g_wasm_tex); g_wasm_tex = NULL; }
+  if (g_wasm_ren) { SDL_DestroyRenderer(g_wasm_ren); g_wasm_ren = NULL; }
+  if (g_wasm_win) { SDL_DestroyWindow(g_wasm_win); g_wasm_win = NULL; }
+  free(g_sdl_fb);
+  g_sdl_fb = NULL;
+  SDL_Quit();
+}
+
+#else /* Native Linux SDL2 Desktop Simulator */
 
 static int  g_sim_req_w = 1080;
 static int  g_sim_req_h = 2400;
@@ -379,4 +568,5 @@ void ag_sdl_close(void) {
   g_sdl_fb = NULL;
 }
 
+#endif /* !__EMSCRIPTEN__ */
 #endif /* ANI_DESKTOP_SIM */

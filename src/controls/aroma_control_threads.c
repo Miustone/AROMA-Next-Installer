@@ -112,6 +112,13 @@ void ac_regscrollto(
   if (requestY > maxScrollY) requestY = maxScrollY;
   if (requestY == scrollY[0]) return;
 
+#ifdef __EMSCRIPTEN__
+  scrollY[0] = requestY;
+  ctl->ondraw(ctl);
+  aw_draw(ctl->win);
+  return;
+#endif
+
   ASCROLLTODATAP fdt = (ASCROLLTODATAP) malloc(sizeof(ASCROLLTODATA));
   fdt->ctl            = ctl;
   fdt->win            = ctl->win;
@@ -179,6 +186,10 @@ void ac_regpushwait(
   int           flagvalue
 ) {
   if (!ctl || !ac_win_active(ctl->win)) return;
+#ifdef __EMSCRIPTEN__
+  (void) moveY; (void) flagpointer; (void) flagvalue;
+  return;
+#endif
 
   APUSHWAITDATAP fdt = (APUSHWAITDATAP) malloc(sizeof(APUSHWAITDATA));
   fdt->ctl         = ctl;
@@ -269,6 +280,13 @@ void ac_regbounce(
   int             maxScrollY
 ) {
   if (!ctl || !ac_win_active(ctl->win)) return;
+#ifdef __EMSCRIPTEN__
+  if (scrollY[0] < 0) scrollY[0] = 0;
+  else if (scrollY[0] > maxScrollY) scrollY[0] = maxScrollY;
+  ctl->ondraw(ctl);
+  aw_draw(ctl->win);
+  return;
+#endif
 
   ABOUNCEDATAP fdt = (ABOUNCEDATAP) malloc(sizeof(ABOUNCEDATA));
   fdt->ctl        = ctl;
@@ -360,6 +378,14 @@ void ac_regfling(
   int             maxScrollY
 ) {
   if (!ctl || !ac_win_active(ctl->win)) return;
+#ifdef __EMSCRIPTEN__
+  (void) akin;
+  if (scrollY[0] < 0) scrollY[0] = 0;
+  else if (scrollY[0] > maxScrollY) scrollY[0] = maxScrollY;
+  ctl->ondraw(ctl);
+  aw_draw(ctl->win);
+  return;
+#endif
 
   AFLINGDATAP fdt = (AFLINGDATAP) malloc(sizeof(AFLINGDATA));
   fdt->ctl        = ctl;

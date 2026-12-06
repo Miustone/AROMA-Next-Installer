@@ -1034,9 +1034,38 @@ int aroma_start_install(
   ai_draw_phase_card(ai_cv, 0);
   aw_show_ex(hWin, 2, 0, NULL);
 
+#ifdef __EMSCRIPTEN__
+  /* Single-threaded Asyncify 5-Phase Live-Install Dry-Run Animation for Browser Simulator */
+  {
+    static const char * const sim_phases[5] = {
+      "Phase 1/5: Verifying Archive & SHA-256 (Browser Dry-Run)",
+      "Phase 2/5: Checking Active Slot & Boot Snapshot Readiness",
+      "Phase 3/5: Simulating Payload Extraction (Zero-Write)",
+      "Phase 4/5: Validating Configuration & Module Overlays",
+      "Phase 5/5: Dry-Run Simulation Completed Cleanly"
+    };
+    int sp;
+    for (sp = 0; sp < 5; sp++) {
+      ai_phase = sp;
+      ai_progress_pos = (float)(sp + 1) * 0.2f;
+      snprintf(ai_progress_text, sizeof(ai_progress_text), "%s", sim_phases[sp]);
+      snprintf(ai_progress_info, sizeof(ai_progress_info), "WebAssembly Dry-Run  •  %d%%", (sp + 1) * 20);
+      ai_append_log_line(NULL, NULL, sim_phases[sp], sim_phases[sp]);
+      ai_draw_phase_card(ai_cv, 0);
+      aw_draw(hWin);
+      int ticks;
+      for (ticks = 0; ticks < 28; ticks++) {
+        ag_sdl_wasm_pump();
+      }
+    }
+    ai_return_status = 0;
+    aw_post(aw_msg(15, 0, 0, 0));
+  }
+#else
   pthread_t threadProgress, threadInstaller;
   pthread_create(&threadProgress, NULL, ac_progressthread, NULL);
   pthread_create(&threadInstaller, NULL, aroma_install_package, NULL);
+#endif
 
   byte ondispatch = 1;
   byte finished   = 0;
@@ -1096,8 +1125,10 @@ int aroma_start_install(
           finished = 1;
           ai_run = 0;
           hWin->isActived = 0;
+#ifndef __EMSCRIPTEN__
           pthread_join(threadProgress, NULL);
           pthread_join(threadInstaller, NULL);
+#endif
 
           /* Clean finished view: Phase card (complete) + full log + Save Logs / Next */
           int navPad = agdp() * 4;

@@ -516,6 +516,27 @@ static void ev_apply_touch_rot(int * x, int * y) {
 
 //-- Wait For Key
 int ui_wait_key() {
+#ifdef __EMSCRIPTEN__
+  while (key_queue_len == 0) {
+    ag_sdl_wasm_pump();
+  }
+  int key = key_queue[0];
+  key_queue_len--;
+  if (key_queue_len > 0) {
+    memmove(&key_queue[0], &key_queue[1], sizeof(int) * (size_t) key_queue_len);
+  }
+  if (key == evtouch_code && evtouch_q_len > 0) {
+    evtouch_x     = evtouch_q[0].x;
+    evtouch_y     = evtouch_q[0].y;
+    evtouch_state = evtouch_q[0].state;
+    ev_apply_touch_rot(&evtouch_x, &evtouch_y);
+    evtouch_q_len--;
+    if (evtouch_q_len > 0) {
+      memmove(&evtouch_q[0], &evtouch_q[1], sizeof(ATOUCH_QITEM) * (size_t) evtouch_q_len);
+    }
+  }
+  return key;
+#else
   pthread_mutex_lock(&key_queue_mutex);
   int key = 0;
   
@@ -545,6 +566,7 @@ int ui_wait_key() {
     ag_android_keep_awake();
   }
   return key;
+#endif
 }
 
 //-- AROMA Input Handler
@@ -581,11 +603,15 @@ static void * aroma_rot_combo_thread(void * arg) {
 }
 
 static void aroma_start_rot_combo_timer(void) {
+#ifdef __EMSCRIPTEN__
+  return;
+#else
   unsigned int g = ++rot_combo_gen;
   pthread_t t;
   if (pthread_create(&t, NULL, aroma_rot_combo_thread, (void *)(uintptr_t) g) == 0) {
     pthread_detach(t);
   }
+#endif
 }
 
 static void aroma_do_screenshot() {

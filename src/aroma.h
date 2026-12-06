@@ -1150,6 +1150,9 @@ void ag_sdl_flush(void);
 void ag_sdl_close(void);
 void ani_sim_post_touch(int x, int y, byte state);
 void ani_sim_post_key(int code, int isdown);
+#ifdef __EMSCRIPTEN__
+void ag_sdl_wasm_pump(void);
+#endif
 #endif
 
 //**********[ AROMA LOGGING ]**********//
