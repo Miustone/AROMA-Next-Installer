@@ -64,8 +64,8 @@
 
     .key-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .key-btn {
-      padding: 9px 10px; background: var(--layer-2); color: var(--text-1);
-      border: 1px solid var(--border); font-family: "IBM Plex Mono", monospace;
+      padding: 9px 10px; background: var(--bg); color: var(--text-1);
+      border: 1px solid var(--border-strong); font-family: "IBM Plex Mono", monospace;
       font-size: 0.76rem; cursor: pointer;
     }
     .key-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -124,9 +124,12 @@
       font-size: 0.78rem; color: var(--text-2); line-height: 1.5;
     }
     .native-box code {
-      display: block; margin-top: 8px; padding: 8px; background: #0a0a0a;
-      color: #78a9ff; font-family: "IBM Plex Mono", monospace; font-size: 0.72rem;
-      overflow-x: auto;
+      color: #78a9ff; font-family: "IBM Plex Mono", monospace; font-size: 0.74rem;
+    }
+    .native-box .cli-cmd {
+      display: block; margin-top: 8px; padding: 8px 10px; background: #0a0a0a;
+      border: 1px solid var(--border); color: #78a9ff; font-family: "IBM Plex Mono", monospace;
+      font-size: 0.72rem; overflow-x: auto;
     }
   </style>
 </head>
@@ -141,7 +144,7 @@
       <a href="index.html#downloads">Downloads</a>
       <a href="simulator.html" style="color:var(--text-1);border-bottom:2px solid var(--accent);">Live Simulator</a>
       <a href="studio.html">Wizard Studio</a>
-      <a href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/docs/WIKI.md" target="_blank" rel="noopener">Wiki</a>
+      <a href="wiki.html">Wiki</a>
     </nav>
     <div class="cds-header__actions">
       <button id="themeToggle" class="cds-header__btn" type="button" title="Toggle IBM Carbon Gray 100 / White">
@@ -221,7 +224,7 @@
               <strong style="color:var(--text-1);">Native PC Binary (Linux / Win11 WSL2)</strong><br />
               Prefer local CLI speed with <code>--headless-shot</code>? Grab <code>ani-sim-linux-x86_64</code> from the
               <a href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest" target="_blank" rel="noopener" style="color:var(--accent);">latest GitHub Release</a>:
-              <code>./ani-sim-linux-x86_64 --res 1080x2400 my-mod.zip</code>
+              <code class="cli-cmd">./ani-sim-linux-x86_64 --res 1080x2400 my-mod.zip</code>
             </div>
           </div>
         </aside>
@@ -299,6 +302,51 @@
       const frame = $('canvasFrame');
       frame.innerHTML = '<canvas id="aniCanvas"></canvas>';
       sizeCanvasDisplay(currentRes);
+
+      const canvasEl = $('aniCanvas');
+      let ptrDown = false;
+      const toFbCoords = (e) => {
+        const r = canvasEl.getBoundingClientRect();
+        const x = Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * canvasEl.width);
+        const y = Math.round(((e.clientY - r.top) / Math.max(1, r.height)) * canvasEl.height);
+        return [
+          Math.max(1, Math.min(canvasEl.width - 1, x)),
+          Math.max(1, Math.min(canvasEl.height - 1, y))
+        ];
+      };
+      canvasEl.addEventListener('pointerdown', (e) => {
+        if (!aniMod || !aniMod._ani_wasm_touch) return;
+        e.preventDefault();
+        try { canvasEl.setPointerCapture(e.pointerId); } catch (_) {}
+        ptrDown = true;
+        const [fx, fy] = toFbCoords(e);
+        aniMod._ani_wasm_touch(fx, fy, 1);
+      });
+      canvasEl.addEventListener('pointermove', (e) => {
+        if (!ptrDown || !aniMod || !aniMod._ani_wasm_touch) return;
+        e.preventDefault();
+        const [fx, fy] = toFbCoords(e);
+        aniMod._ani_wasm_touch(fx, fy, 2);
+      });
+      const finishPtr = (e) => {
+        if (!ptrDown || !aniMod || !aniMod._ani_wasm_touch) return;
+        e.preventDefault();
+        ptrDown = false;
+        const [fx, fy] = toFbCoords(e);
+        aniMod._ani_wasm_touch(fx, fy, 0);
+      };
+      canvasEl.addEventListener('pointerup', finishPtr);
+      canvasEl.addEventListener('pointercancel', finishPtr);
+      canvasEl.addEventListener('wheel', (e) => {
+        if (!aniMod || !aniMod._ani_wasm_touch) return;
+        e.preventDefault();
+        const [fx, fy] = toFbCoords(e);
+        const dy = (e.deltaY < 0 ? 1 : -1) * Math.round(canvasEl.height / 9);
+        aniMod._ani_wasm_touch(fx, fy, 1);
+        aniMod._ani_wasm_touch(fx, Math.max(1, Math.min(canvasEl.height - 1, fy + Math.round(dy / 2))), 2);
+        aniMod._ani_wasm_touch(fx, Math.max(1, Math.min(canvasEl.height - 1, fy + dy)), 2);
+        aniMod._ani_wasm_touch(fx, Math.max(1, Math.min(canvasEl.height - 1, fy + dy)), 0);
+      }, { passive: false });
 
       try {
         if (!currentZipBytes) {

@@ -88,6 +88,11 @@ void ani_wasm_key(int keycode) {
   ani_sim_post_key(keycode, 0);
 }
 
+EMSCRIPTEN_KEEPALIVE
+void ani_wasm_touch(int x, int y, int state) {
+  ani_sim_post_touch(x, y, (byte) state);
+}
+
 unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
                           unsigned char ** out_map, unsigned char * out_shifts) {
   g_sdl_w = g_sim_req_w;
@@ -143,57 +148,8 @@ void ag_sdl_flush(void) {
 
 void ag_sdl_wasm_pump(void) {
   SDL_Event ev;
-  int cw = g_sdl_w, ch = g_sdl_h;
-  if (g_wasm_win) {
-    SDL_GetWindowSize(g_wasm_win, &cw, &ch);
-    if (cw < 1) cw = g_sdl_w;
-    if (ch < 1) ch = g_sdl_h;
-  }
   while (SDL_PollEvent(&ev)) {
-    if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
-      int fx = (int)((long long) ev.button.x * g_sdl_w / cw);
-      int fy = (int)((long long) ev.button.y * g_sdl_h / ch);
-      g_wasm_mouse_down = 1;
-      ani_sim_post_touch(fx, fy, 1);
-    }
-    else if (ev.type == SDL_MOUSEMOTION && g_wasm_mouse_down) {
-      int fx = (int)((long long) ev.motion.x * g_sdl_w / cw);
-      int fy = (int)((long long) ev.motion.y * g_sdl_h / ch);
-      ani_sim_post_touch(fx, fy, 2);
-    }
-    else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
-      int fx = (int)((long long) ev.button.x * g_sdl_w / cw);
-      int fy = (int)((long long) ev.button.y * g_sdl_h / ch);
-      g_wasm_mouse_down = 0;
-      ani_sim_post_touch(fx, fy, 0);
-    }
-    else if (ev.type == SDL_FINGERDOWN) {
-      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
-      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
-      ani_sim_post_touch(fx, fy, 1);
-    }
-    else if (ev.type == SDL_FINGERMOTION) {
-      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
-      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
-      ani_sim_post_touch(fx, fy, 2);
-    }
-    else if (ev.type == SDL_FINGERUP) {
-      int fx = (int)(ev.tfinger.x * (float) g_sdl_w);
-      int fy = (int)(ev.tfinger.y * (float) g_sdl_h);
-      ani_sim_post_touch(fx, fy, 0);
-    }
-    else if (ev.type == SDL_MOUSEWHEEL) {
-      int mx = 0, my = 0;
-      SDL_GetMouseState(&mx, &my);
-      int fx = (int)((long long) mx * g_sdl_w / cw);
-      int fy = (int)((long long) my * g_sdl_h / ch);
-      int dy = (ev.wheel.y > 0) ? (g_sdl_h / 9) : -(g_sdl_h / 9);
-      ani_sim_post_touch(fx, fy, 1);
-      ani_sim_post_touch(fx, fy + dy / 2, 2);
-      ani_sim_post_touch(fx, fy + dy, 2);
-      ani_sim_post_touch(fx, fy + dy, 0);
-    }
-    else if (ev.type == SDL_KEYDOWN) {
+    if (ev.type == SDL_KEYDOWN) {
       SDL_Keycode k = ev.key.keysym.sym;
       if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE) {
         ani_sim_post_key(KEY_BACK, 1);

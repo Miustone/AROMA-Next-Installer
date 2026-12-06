@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'screenshots/**'
+      - 'docs/WIKI.md'
       - 'src/**'
       - 'include/**'
       - 'assets/**'
@@ -42,11 +43,12 @@ jobs:
         run: |
           bash tools/build_wasm_sim.sh _site/wasm
 
-      - name: Stage static site + screenshots
+      - name: Stage static site + screenshots + wiki
         run: |
-          mkdir -p _site/media
+          mkdir -p _site/media _site/docs
           cp -r site/* _site/
           cp -r screenshots/* _site/media/
+          cp docs/WIKI.md _site/docs/WIKI.md
           touch _site/.nojekyll
 
       - name: Setup Pages

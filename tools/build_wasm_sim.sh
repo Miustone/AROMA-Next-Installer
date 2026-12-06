@@ -70,7 +70,7 @@ emcc -O2 -std=gnu11 -funsigned-char \
   -sINVOKE_RUN=0 \
   -sEXIT_RUNTIME=0 \
   -sEXPORTED_RUNTIME_METHODS='["FS","callMain","ccall"]' \
-  -sEXPORTED_FUNCTIONS='["_main","_ani_wasm_key"]' \
+  -sEXPORTED_FUNCTIONS='["_main","_ani_wasm_key","_ani_wasm_touch"]' \
   -o "$OUT_DIR/ani-sim.js"
 
 # Package slim web-only demo ZIPs (no arm64/arm32 binaries or busybox -> ~1.2 MB instant boot!)
