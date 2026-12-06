@@ -280,7 +280,7 @@
                 <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
               </div>
 
-              <div class="term" id="adbTerm">[webflash] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
+              <div class="term" id="adbTerm">[webflash v2.6.4] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
             </div>
           </section>
 
@@ -301,13 +301,30 @@
   </main>
 
   <script type="module">
-    import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.6.0?deps=@yume-chan/stream-extra@2.6.1';
-    import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.1.0?deps=@yume-chan/adb@2.6.0,@yume-chan/stream-extra@2.6.1';
-    import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0?deps=@yume-chan/adb@2.6.0,@yume-chan/stream-extra@2.6.1';
-    import { ReadableStream as YumeReadableStream } from 'https://esm.sh/@yume-chan/stream-extra@2.6.1';
+    import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.6.4?deps=@yume-chan/stream-extra@2.6.1,@yume-chan/struct@2.3.2';
+    import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2?deps=@yume-chan/adb@2.6.4,@yume-chan/stream-extra@2.6.1,@yume-chan/struct@2.3.2';
+    import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0?deps=@yume-chan/adb@2.6.4,@yume-chan/stream-extra@2.6.1,@yume-chan/struct@2.3.2';
+    import { ReadableStream as YumeReadableStream } from 'https://esm.sh/@yume-chan/stream-extra@2.6.1?deps=@yume-chan/struct@2.3.2';
 
     const $ = (id) => document.getElementById(id);
-    const credentialStore = new AdbWebCredentialStore('AROMA-Next-WebInstaller');
+    const baseCredStore = new AdbWebCredentialStore('AROMA-Next-WebInstaller');
+    const credentialStore = {
+      async generateKey() {
+        log('[auth] Generating RSA-2048 WebCrypto key (first-time pairing)...');
+        const k = await baseCredStore.generateKey();
+        log('[auth] RSA-2048 public key sent -> CHECK PHONE SCREEN for "Allow USB debugging?"');
+        return k;
+      },
+      async *iterateKeys() {
+        let count = 0;
+        for await (const k of baseCredStore.iterateKeys()) {
+          count++;
+          log(`[auth] Trying stored browser RSA key #${count}...`);
+          yield k;
+        }
+        if (count === 0) log('[auth] No stored key yet; requesting new RSA-2048 pairing...');
+      }
+    };
 
     let adb = null;
     let devInfo = { abi: 'arm64-v8a', isRoot: false, isRecovery: false, suCmd: '' };
@@ -440,21 +457,24 @@
     }
 
     $('btnConnect').onclick = async () => {
+      $('btnConnect').disabled = true;
       try {
         setConnState('busy', 'Select device in browser popup...');
         const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
         const device = await manager.requestDevice();
         if (!device) {
           setConnState('', 'Disconnected');
+          $('btnConnect').disabled = false;
           return;
         }
         log(`[webusb] Selected USB device: ${device.name || 'Android'} (${device.serial})`);
         setConnState('busy', 'Opening USB endpoints...');
         const connection = await device.connect();
-        log('[webusb] USB endpoints claimed. Starting ADB RSA handshake (check unlocked phone screen)...');
+        log(`[webusb] Endpoints claimed (IN=#${connection.inEndpoint.endpointNumber} ${connection.inEndpoint.packetSize}B, OUT=#${connection.outEndpoint.endpointNumber} ${connection.outEndpoint.packetSize}B).`);
+        log('[webusb] Starting ADB CNXN/RSA handshake...');
         setConnState('busy', 'Authenticating — check unlocked phone screen for USB Debugging prompt...');
         const hintTimer = setTimeout(() => {
-          log('[tip] Still waiting on ADB auth? 1) Unlock phone screen & exit any fullscreen overlay so "Allow USB debugging?" is visible. 2) If adb.exe was used earlier, unplug & replug USB-C once to reset adbd.');
+          log('[tip] Still waiting on adbd reply? Toggle "USB debugging" OFF -> ON in Developer Options (or replug USB-C) so adbd resets its session.');
         }, 7000);
         let transport;
         try {
@@ -476,8 +496,9 @@
         await probeDevice();
       } catch (e) {
         setConnState('err', 'Connection failed');
+        $('btnConnect').disabled = false;
         log('[error] ' + (e.message || e));
-        if (String(e.message || e).toLowerCase().includes('claim')) {
+        if (String(e.message || e).toLowerCase().includes('claim') || String(e.message || e).toLowerCase().includes('used')) {
           log('[tip] USB interface is busy! Close Android Studio or run "adb kill-server" on your PC, then retry.');
         }
       }
