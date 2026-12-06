@@ -55,7 +55,10 @@ struct ff_effect {
 
 #define KEY_ESC         1
 #define KEY_BACKSPACE   14
+#define KEY_LEFTBRACE   26
 #define KEY_ENTER       28
+#define KEY_LEFTSHIFT   42
+#define KEY_CAPSLOCK    58
 #define KEY_HOME        102
 #define KEY_UP          103
 #define KEY_LEFT        105
@@ -68,10 +71,16 @@ struct ff_effect {
 #define KEY_MENU        139
 #define KEY_BACK        158
 #define KEY_HOMEPAGE    172
+#define KEY_F21         191
+#define KEY_CAMERA      212
 #define KEY_SEARCH      217
 #define KEY_SEND        231
-#define KEY_CAMERA      212
 #define KEY_CENTER      232
+#define KEY_OK          0x160
+#define BTN_MISC        0x100
+#define BTN_MOUSE       0x110
+#define BTN_JOYSTICK    0x120
+#define BTN_DIGI        0x140
 #define BTN_TOUCH       0x14a
 #define KEY_MAX         0x2ff
 #define KEY_CNT         (KEY_MAX + 1)
