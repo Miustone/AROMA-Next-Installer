@@ -25,6 +25,8 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <sys/poll.h>
 #include <linux/input.h>
@@ -418,6 +420,108 @@ void ani_sim_post_key(int code, int isdown) {
 }
 #endif
 
+#ifndef ANI_DESKTOP_SIM
+static char ani_remote_fifo_path[64] = "";
+static int  ani_remote_fifo_fd = -1;
+
+static void * ev_remote_input_thread(void * cookie) {
+  (void) cookie;
+  const char * path = (access("/data/local/tmp", W_OK) == 0)
+                        ? "/data/local/tmp/ani_remote_input"
+                        : "/tmp/ani_remote_input";
+  unlink(path);
+  if (mkfifo(path, 0666) != 0) {
+    return NULL;
+  }
+  chmod(path, 0666);
+  snprintf(ani_remote_fifo_path, sizeof(ani_remote_fifo_path), "%s", path);
+
+  int fd = open(path, O_RDWR | O_CLOEXEC);
+  if (fd < 0) {
+    unlink(path);
+    ani_remote_fifo_path[0] = '\0';
+    return NULL;
+  }
+  ani_remote_fifo_fd = fd;
+
+  char line[160];
+  size_t len = 0;
+  while (evthread_active) {
+    struct pollfd pfd;
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    int pr = poll(&pfd, 1, 200);
+    if (pr <= 0 || !(pfd.revents & POLLIN)) continue;
+
+    char ch = 0;
+    ssize_t n = read(fd, &ch, 1);
+    if (n <= 0) continue;
+    if (ch == '\r') continue;
+    if (ch != '\n') {
+      if (len + 1 < sizeof(line)) line[len++] = ch;
+      continue;
+    }
+    line[len] = '\0';
+    len = 0;
+    if (line[0] == '\0') continue;
+
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0, dur = 160, code = 0;
+    if (line[0] == 'T' && sscanf(line + 1, "%d %d", &x0, &y0) == 2) {
+      if (x0 < 1) x0 = 1;
+      if (y0 < 1) y0 = 1;
+      ev_post_touch(x0, y0, 1);
+      usleep(35000);
+      ev_post_touch(x0, y0, 0);
+    } else if (line[0] == 'S' && sscanf(line + 1, "%d %d %d %d %d", &x0, &y0, &x1, &y1, &dur) >= 4) {
+      if (x0 < 1) x0 = 1;
+      if (y0 < 1) y0 = 1;
+      if (x1 < 1) x1 = 1;
+      if (y1 < 1) y1 = 1;
+      if (dur < 60) dur = 60;
+      if (dur > 800) dur = 800;
+      const int steps = 10;
+      const useconds_t step_us = (useconds_t) ((dur * 1000) / steps);
+      ev_post_touch(x0, y0, 1);
+      for (int i = 1; i <= steps && evthread_active; i++) {
+        usleep(step_us);
+        int ix = x0 + ((x1 - x0) * i) / steps;
+        int iy = y0 + ((y1 - y0) * i) / steps;
+        if (ix < 1) ix = 1;
+        if (iy < 1) iy = 1;
+        ev_post_touch(ix, iy, 2);
+      }
+      usleep(12000);
+      ev_post_touch(x1, y1, 0);
+    } else if (line[0] == 'D' && sscanf(line + 1, "%d %d", &x0, &y0) == 2) {
+      if (x0 < 1) x0 = 1;
+      if (y0 < 1) y0 = 1;
+      ev_post_touch(x0, y0, 1);
+    } else if (line[0] == 'M' && sscanf(line + 1, "%d %d", &x0, &y0) == 2) {
+      if (x0 < 1) x0 = 1;
+      if (y0 < 1) y0 = 1;
+      ev_post_touch(x0, y0, 2);
+    } else if (line[0] == 'U' && sscanf(line + 1, "%d %d", &x0, &y0) == 2) {
+      if (x0 < 1) x0 = 1;
+      if (y0 < 1) y0 = 1;
+      ev_post_touch(x0, y0, 0);
+    } else if (line[0] == 'K' && sscanf(line + 1, "%d", &code) == 1 && code > 0 && code < AROMA_KEY_SLOTS) {
+      ev_post_message(code, 1);
+      usleep(35000);
+      ev_post_message(code, 0);
+    }
+  }
+
+  close(fd);
+  ani_remote_fifo_fd = -1;
+  if (ani_remote_fifo_path[0]) {
+    unlink(ani_remote_fifo_path);
+    ani_remote_fifo_path[0] = '\0';
+  }
+  return NULL;
+}
+#endif
+
 //-- INIT INPUT DEVICE
 void ui_init() {
   ev_init();
@@ -433,6 +537,10 @@ int ev_init() {
   pthread_t input_thread_t;
   pthread_create(&input_thread_t, NULL, ev_input_thread, NULL);
   pthread_detach(input_thread_t);
+  pthread_t remote_thread_t;
+  if (pthread_create(&remote_thread_t, NULL, ev_remote_input_thread, NULL) == 0) {
+    pthread_detach(remote_thread_t);
+  }
   return 0;
 #endif
 }
@@ -441,6 +549,9 @@ int ev_init() {
 void ev_exit(void) {
   evthread_active = 0;
 #ifndef ANI_DESKTOP_SIM
+  if (ani_remote_fifo_path[0]) {
+    unlink(ani_remote_fifo_path);
+  }
   aipRelease();
 #endif
   pthread_mutex_lock(&ani_haptic_lock);
