@@ -322,9 +322,13 @@ long long ani_free_space_mb(const char * path) {
 
 void ani_detect_root_manager(char * out, size_t out_sz) {
   if (!out || out_sz == 0) return;
+  const char * env_ksu = getenv("KSU");
+  const char * env_ap  = getenv("APATCH");
   struct stat st;
-  byte has_ksu    = (stat("/data/adb/ksu", &st) == 0 || stat("/data/adb/ksud", &st) == 0);
-  byte has_apatch = (stat("/data/adb/ap", &st) == 0 || stat("/data/adb/apd", &st) == 0);
+  byte has_ksu    = ((env_ksu && strcmp(env_ksu, "true") == 0) ||
+                     stat("/data/adb/ksu", &st) == 0 || stat("/data/adb/ksud", &st) == 0);
+  byte has_apatch = ((env_ap && strcmp(env_ap, "true") == 0) ||
+                     stat("/data/adb/ap", &st) == 0 || stat("/data/adb/apd", &st) == 0);
   byte has_magisk = (stat("/data/adb/magisk", &st) == 0 || stat("/sbin/magisk", &st) == 0 ||
                      stat("/system/bin/magisk", &st) == 0);
 

@@ -254,32 +254,6 @@ static void ani_read_sysprop(const char * prop, char * out, size_t out_sz) {
   pclose(fp);
 }
 
-static void ani_detect_root_manager(char * out, size_t out_sz) {
-  const char * ksu = getenv("KSU");
-  const char * ap  = getenv("APATCH");
-  if (ksu && strcmp(ksu, "true") == 0) {
-    snprintf(out, out_sz, "KernelSU");
-    return;
-  }
-  if (ap && strcmp(ap, "true") == 0) {
-    snprintf(out, out_sz, "APatch");
-    return;
-  }
-  if (access("/data/adb/ksu", F_OK) == 0 || access("/data/adb/ksud", F_OK) == 0) {
-    snprintf(out, out_sz, "KernelSU");
-    return;
-  }
-  if (access("/data/adb/ap", F_OK) == 0 || access("/data/adb/apd", F_OK) == 0) {
-    snprintf(out, out_sz, "APatch");
-    return;
-  }
-  if (access("/data/adb/magisk", F_OK) == 0) {
-    snprintf(out, out_sz, "Magisk");
-    return;
-  }
-  snprintf(out, out_sz, "Unknown / Recovery");
-}
-
 static void ani_append_file_contents(FILE * dst, const char * src_path) {
   FILE * src = fopen(src_path, "rb");
   if (!src) return;
