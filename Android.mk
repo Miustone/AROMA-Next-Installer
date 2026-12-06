@@ -116,6 +116,7 @@ include $(CLEAR_VARS)
     src/libs/ani_json.c \
     src/libs/ani_wizard_eval.c \
     src/libs/ani_preflight.c \
+    src/libs/ani_icons.c \
     src/libs/aroma_array.c \
     src/libs/aroma_audio.c \
     src/libs/aroma_freetype.c \

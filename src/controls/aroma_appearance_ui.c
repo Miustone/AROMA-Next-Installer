@@ -750,6 +750,45 @@ static void aw_presets_submenu(AWINDOWP parent) {
 #define ASET_ACT_LANG       14
 #define ASET_ACT_ABOUT      15
 #define ASET_ACT_QUIT       16
+#define ASET_ACT_ICONPACK   17
+
+static const char * aw_icon_pack_display_name(const char * id) {
+  if (!id || !id[0] || strcmp(id, "auto") == 0) return "Auto (Matches Theme)";
+  if (strcmp(id, "material3") == 0) return "Material 3 Expressive";
+  if (strcmp(id, "material2") == 0) return "Material 2 Classic";
+  if (strcmp(id, "carbon") == 0)    return "IBM Design Icons";
+  return id;
+}
+
+static void aw_apply_icon_pack_cb(int idx, void * ctx) {
+  const char ** ids = (const char **) ctx;
+  ani_settings_set_icon_pack(ids[idx]);
+  aui_release_cached_icons();
+}
+
+static byte aw_icon_pack_dialog(AWINDOWP parent) {
+  static const char * ids[4] = { "auto", "material3", "material2", "carbon" };
+  static const char * titles[4] = {
+    "Auto (Matches Theme)",
+    "Material 3 Expressive",
+    "Material 2 Classic",
+    "IBM Design Icons"
+  };
+  static const char * descs[4] = {
+    "IBM Design Icons on Carbon theme, Material 3 on Material themes",
+    "Accent-tinted squircle tonal containers & smooth modern vector glyphs",
+    "Classic bold Accent-filled badges with crisp high-contrast symbols",
+    "IBM Design Language 0px architectural tiles & thin-stroke pictograms"
+  };
+  const char * cur = ani_settings_get_icon_pack();
+  int active_idx = 0;
+  int i;
+  for (i = 0; i < 4; i++) {
+    if (cur && strcmp(cur, ids[i]) == 0) active_idx = i;
+  }
+  return aw_live_picker_loop(parent, "Icon Pack (Live Vector)", titles, descs, 4, active_idx, 56,
+                             aw_apply_icon_pack_cb, (void *) ids);
+}
 
 typedef struct {
   int   x, y, w, h;   /* Content-space coordinates (relative to scroll area origin) */
@@ -762,7 +801,7 @@ typedef struct {
   char  sub[96];
 } ASET_ITEM;
 
-#define ASET_MAX_ITEMS 32
+#define ASET_MAX_ITEMS 40
 
 static void aset_add_group_rows(ASET_ITEM * items, int * cnt, int x, int * y, int w,
                                 const char * sec_hdr,
@@ -840,7 +879,7 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     const char * cur_lang = ani_settings_get_lang();
 
     char v_bl[48], v_snd[64], v_hap[32], v_rot[48];
-    char v_theme[64], v_accent[64], v_font[64], v_scale[64], v_fsize[48], v_trans[64], v_lang[48], v_about[64];
+    char v_theme[64], v_accent[64], v_icopack[64], v_font[64], v_scale[64], v_fsize[48], v_trans[64], v_lang[48], v_about[64];
 
     snprintf(v_bl, sizeof(v_bl), "%d%%", ani_brightness_get_pct());
     snprintf(v_snd, sizeof(v_snd), has_snd ? "%s" : "%s (No Card)", aw_sound_pack_display_name());
@@ -848,9 +887,10 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     snprintf(v_rot, sizeof(v_rot), "%s",
              (cur_rot == 90) ? "90 deg" : (cur_rot == 180) ? "180 deg" : (cur_rot == 270) ? "270 deg" : "0 deg");
 
-    snprintf(v_theme,  sizeof(v_theme),  "%s", aw_theme_display_name(acfg_var.themename));
-    snprintf(v_accent, sizeof(v_accent), "%s", aw_accent_display_name(aui_get_user_accent()));
-    snprintf(v_font,   sizeof(v_font),   "%s", aw_font_display_name(aui_get_user_font()));
+    snprintf(v_theme,   sizeof(v_theme),   "%s", aw_theme_display_name(acfg_var.themename));
+    snprintf(v_accent,  sizeof(v_accent),  "%s", aw_accent_display_name(aui_get_user_accent()));
+    snprintf(v_icopack, sizeof(v_icopack), "%s", aw_icon_pack_display_name(ani_settings_get_icon_pack()));
+    snprintf(v_font,    sizeof(v_font),    "%s", aw_font_display_name(aui_get_user_font()));
     if (cur_scale == 100) snprintf(v_scale, sizeof(v_scale), "Balanced (%ddp)", agdp());
     else snprintf(v_scale, sizeof(v_scale), "%d%% (%ddp)", cur_scale, agdp());
     if (cur_fsize == 100) snprintf(v_fsize, sizeof(v_fsize), "Balanced (100%%)");
@@ -916,28 +956,29 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     }
     ly += ((qcnt + 1) / 2) * (tileH + qgap) + (agdp() * 2);
 
-    /* Section 1: APPEARANCE (includes Sound Pack) */
-    const char * app_t[7] = {
+    /* Section 1: APPEARANCE (includes Icon Pack & Sound Pack) */
+    const char * app_t[8] = {
       ani_tr("appearance.theme",      "Theme"),
       ani_tr("appearance.accent",     "Accent Color"),
+      ani_tr("appearance.icon_pack",  "Icon Pack"),
       ani_tr("appearance.font",       "Font"),
       ani_tr("appearance.ui_scale",   "UI Scale (DPI)"),
       ani_tr("appearance.font_size",  "Font Size"),
       ani_tr("appearance.sound_pack", "Sound Pack"),
       ani_tr("appearance.transition", "Transitions")
     };
-    const char * app_s[7] = { v_theme, v_accent, v_font, v_scale, v_fsize, v_snd, v_trans };
-    const byte   app_a[7] = { ASET_ACT_THEME, ASET_ACT_ACCENT, ASET_ACT_FONT,
+    const char * app_s[8] = { v_theme, v_accent, v_icopack, v_font, v_scale, v_fsize, v_snd, v_trans };
+    const byte   app_a[8] = { ASET_ACT_THEME, ASET_ACT_ACCENT, ASET_ACT_ICONPACK, ASET_ACT_FONT,
                               ASET_ACT_UISCALE, ASET_ACT_FONTSIZE, ASET_ACT_SOUND, ASET_ACT_TRANS };
     if (landscape) {
       aset_add_group_rows(items, &item_cnt, rx, &ry, colW,
                           ani_tr("settings.sec_appearance", "APPEARANCE"),
-                          app_t, app_s, app_a, NULL, 7, rowH, pad);
+                          app_t, app_s, app_a, NULL, 8, rowH, pad);
     }
     else {
       aset_add_group_rows(items, &item_cnt, lx, &ly, colW,
                           ani_tr("settings.sec_appearance", "APPEARANCE"),
-                          app_t, app_s, app_a, NULL, 7, rowH, pad);
+                          app_t, app_s, app_a, NULL, 8, rowH, pad);
     }
 
     /* Section 2: TOOLS */
@@ -1216,6 +1257,9 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
         break;
       case ASET_ACT_ACCENT:
         if (aw_accent_dialog(parent)) any_changed = 1;
+        break;
+      case ASET_ACT_ICONPACK:
+        if (aw_icon_pack_dialog(parent)) any_changed = 1;
         break;
       case ASET_ACT_FONT:
         if (aw_font_dialog(parent)) any_changed = 1;

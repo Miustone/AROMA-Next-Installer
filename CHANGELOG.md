@@ -4,6 +4,31 @@ All notable changes in **AROMA-Next-Installer** are documented per release below
 
 ---
 
+## [V26.12-RC6] — 2026-12-06
+
+### 🎯 Clean-Slate Architecture Slim-Down (-47% ZIP Size, ~45 MB Less RAM)
+- **Removed ~5.6 MB of 2011–2013 Legacy Assets:** Dropped `exec_demo/`, `DroidSans*.ttf`, 226 legacy bitmap PNG theme files (`blacknwhite`, `franzyroy`, `ics`, `miui`, `miui4`, `touchwiz`), bitmap PNG sprite fonts, and obsolete 192×192 static icon PNGs — reducing `AROMA-Next-Demo.zip` from **7.29 MB → ~3.6 MB**.
+- **Zero-Canvas Procedural Controls & Memory Slimming:** Rewrote `acbutton` (`src/controls/aroma_control_button.c`) as direct procedural rendering (~27 MB RAM saved on QHD+), removed unused 18 MB `ag_bf32` buffer & 16-bit Bayer dithering tables, and unified `aui_is_m3() 1`.
+- **6 Ultra-Slim 1 KB Procedural Themes (`assets/.../themes/`):** `AMOLED Modern`, `Material Dark`, `Material Light`, `High-Contrast (WCAG AAA)`, `Nord Slate`, and **`IBM Carbon` (IBM Design Language)** — with automatic backwards-compatible mapping for legacy theme names.
+
+### 🎨 IBM Design Language (Carbon v11), Vector Icon Packs & Android Settings Hub
+- **Full-System IBM Carbon Theme (`carbon`):** Authentic Carbon Gray 100 (`#161616` / `#262626` / `#393939`) + IBM Blue 60 (`#0F62FE`) fills, global 0px architectural geometry (`ag_roundgrad_ex()`), 2px UI Shell accent bar, solid IBM Blue 60 Primary navigation buttons, and 3px vertical IBM Blue 60 active row rails across all lists.
+- **Resolution-Independent SDF Vector Icon Packs (`src/libs/ani_icons.c`):** Live Accent-reactive vector icon engine supporting **`Auto`**, **`Material 3 Expressive`**, **`Material 2 Classic`**, and **`IBM Design Icons`** (infinitely sharp from 75% to 200% UI-Scale with 100% PNG fallback for custom 3rd-party ZIP icons).
+- **Persistent Top-Bar Settings Gear (`⚙`) & Unified Android Settings Hub (`src/ui/aui_theme.c`, `src/controls/aroma_appearance_ui.c`):** Replaced the old bottom 3-dot button and nested flat button lists with a persistent vector Settings Gear at top-right, a clean 2-button bottom bar (`Back` | `Next >`), and a unified scrollable Settings Hub featuring 2×2 Quick-Tiles (*Brightness*, *Language*, *Haptics*, *Rotation*) and grouped *Appearance*, *Tools*, and *Installer* cards (automatic 2-column layout in Landscape).
+- **Gboard-Style Material You Touch Keyboard (`src/anf/anf_fs.c`):** Ground-up rewrite with floating Material 3 input card + accent caret, utility toolbar chips, dedicated number row, staggered QWERTY, 1-shot Shift + Caps Lock, 2 symbol pages, floating key-preview popups, and zero per-keystroke window rebuilds.
+
+### ⚡ Wave 2 Killer-Features: Live-Install Phases, Preflight Guard, Rollback, Root Modules & i18n
+- **5-Phase Live-Install Timeline, ETA, Live I/O & Dry-Run (`src/main/aroma_installer.c`):** Real-time `Verify → Backup → Extract → Patch → Finish` stepper, smoothed ETA, live `/proc/<pid>/io` speed, 1-tap `Hide Log` / `Show Log` focus view, confirmation-guarded `Abort`, and native zero-write **Dry-Run Simulation Mode** (`dry_run("1")`).
+- **Built-In Preflight & Safety Guard + 1-Tap Snapshot Rollback (`src/libs/ani_preflight.c`, `src/anf/anf_rescue.c`):** Pure-C RFC 6234 **SHA-256** engine (`sha256()`, `verify_sha256()`, `.sha256` sidecar check), live battery & `/data` free-space checks, automatic active-slot `boot`/`init_boot`/`dtbo` mini-snapshots with `manifest.sha256`, and SHA-256-verified **1-Tap Snapshot Rollback** in ANF.
+- **Magisk / KernelSU / APatch Deep-Integration & TLS+SHA-256 Downloader (`src/main/aroma_filemanager.c`, `src/main/aroma_net.c`):** `[WebUI]` & `[Action]` module badges, live `action.sh` runner, cross-module file conflict scanner (`check_module_conflicts()` + ANF Tool), and shell-free HTTPS + SHA-256-pinned `download_file(url, dest, sha256)`.
+- **Modern `.lang.json` Localization (`src/libs/aroma_languages.c`, `assets/.../langs/{en,de}.lang.json`):** Full UTF-8 JSON language packs translating built-in ANI/ANF menus with 1-tap `English` ↔ `Deutsch` switching and external `/sdcard/ANI/langs/` overrides.
+
+### 🧪 Wave 3 Engineering, CI Visual-Regression & IBM Carbon Website
+- **Linux Host-Target (`-DANI_HOST_TEST`) & 4-Resolution Visual-Regression CI (`tests/test_host_visual.c`, `.github/workflows/build.yml`):** Automated headless framebuffer & zero-overlap layout assertions across `1080×2400`, `1440×3120`, `1600×2560`, and Landscape `2560×1600`, plus RFC 6234 SHA-256, `.lang.json`, settings roundtrip, and 3-pack vector icon tests with uploaded PNG visual artifacts.
+- **IBM Design Language GitHub Pages Portal & Clean Repository Structure (`site/`, `templates/`, `docs/`):** Launched [miustone.github.io/AROMA-Next-Installer](https://miustone.github.io/AROMA-Next-Installer/) with automated Pages deployment and reorganized all templates under `templates/` and documentation under `docs/`.
+
+---
+
 ## [V26.12-RC5] — 2026-12-06
 
 ### 🚀 Architectural Leap: 32-Bit TrueColor ARGB8888 + Dirty-Rects + 128-Bit ARM NEON SIMD

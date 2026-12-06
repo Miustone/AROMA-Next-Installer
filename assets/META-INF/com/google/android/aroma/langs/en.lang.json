@@ -26,6 +26,7 @@
       "title": "Appearance",
       "theme": "Theme",
       "accent": "Accent",
+      "icon_pack": "Icon Pack",
       "font": "Font",
       "transition": "Transition",
       "ui_scale": "UI Scale (DPI)",

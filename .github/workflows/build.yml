@@ -37,6 +37,20 @@ jobs:
             src/libs/aroma_memory.c \
             -o /tmp/test_edify
           /tmp/test_edify
+          gcc -std=gnu11 -O2 -DANI_HOST_TEST -DPNG_ARM_NEON_OPT=0 -Iinclude -Isrc \
+            tests/test_host_visual.c \
+            src/libs/ani_icons.c \
+            src/libs/ani_preflight.c \
+            src/libs/ani_json.c \
+            libs/png/png.c libs/png/pngerror.c libs/png/pngget.c libs/png/pngmem.c \
+            libs/png/pngpread.c libs/png/pngread.c libs/png/pngrio.c libs/png/pngrtran.c \
+            libs/png/pngrutil.c libs/png/pngset.c libs/png/pngtrans.c libs/png/pngwio.c \
+            libs/png/pngwrite.c libs/png/pngwtran.c libs/png/pngwutil.c \
+            libs/zlib/adler32.c libs/zlib/compress.c libs/zlib/crc32.c libs/zlib/deflate.c \
+            libs/zlib/infback.c libs/zlib/inffast.c libs/zlib/inflate.c libs/zlib/inftrees.c \
+            libs/zlib/trees.c libs/zlib/uncompr.c libs/zlib/zutil.c \
+            -lm -o /tmp/test_host_visual
+          /tmp/test_host_visual
           python3 build.py --check-config \
             docs/examples/ani-wizard.json \
             assets/META-INF/com/google/android/aroma-config \
@@ -92,6 +106,12 @@ jobs:
           path: |
             out/bin/*
             dist/*.zip
+
+      - name: Upload Host Visual-Regression PNGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-pngs
+          path: out/visual_tests/*.png
 
       - name: Prepare Combined Release Notes (CHANGELOG.md + What's Changed)
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))

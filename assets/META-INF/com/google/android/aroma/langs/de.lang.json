@@ -26,6 +26,7 @@
       "title": "Darstellung",
       "theme": "Design",
       "accent": "Akzentfarbe",
+      "icon_pack": "Icon-Paket",
       "font": "Schriftart",
       "transition": "Animation",
       "ui_scale": "UI-Skalierung (DPI)",

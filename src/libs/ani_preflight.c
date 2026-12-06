@@ -33,7 +33,9 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifndef ANI_HOST_TEST
 #include "../../libs/minzip/Zip.h"
+#endif
 #include "../aroma.h"
 
 static byte ani_dry_run_mode = 0;
@@ -258,6 +260,8 @@ int ani_sha256_sidecar_check(const char * path, char actual_out[65], char expect
   }
   return 0;
 }
+
+#ifndef ANI_HOST_TEST
 
 /*******************[ SYSTEM HEALTH: BATTERY / SPACE / ROOT ]******************/
 
@@ -920,3 +924,5 @@ byte ani_preflight_guard_dialog(AWINDOWP parent, const char * title,
     }
   }
 }
+
+#endif /* !ANI_HOST_TEST */
