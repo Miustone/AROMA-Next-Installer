@@ -436,7 +436,7 @@
                 <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
               </div>
 
-              <div class="term" id="adbTerm">[webflash v2.7.2] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
+              <div class="term" id="adbTerm">[webflash v2.7.3] Ready. Click "Connect Android via USB" (Chrome / Edge / Brave / Opera required).</div>
             </div>
           </section>
 
@@ -733,20 +733,21 @@
     async function refreshAniRunningState() {
       if (!adb) { aniDetected = false; aniFifoPath = ''; updateInputModeBadge(); return; }
       try {
-        const out = await shell('PID=$(pidof aroma_installer 2>/dev/null || true); FIFO=""; [ -p /data/local/tmp/ani_remote_input ] && FIFO=/data/local/tmp/ani_remote_input; [ -z "$FIFO" ] && [ -p /tmp/ani_remote_input ] && FIFO=/tmp/ani_remote_input; echo "$PID|$FIFO"');
+        const probeCmd = 'PID=$(pidof aroma_installer aroma_installer-arm64 aroma_installer-arm32 2>/dev/null || true); FIFO=""; [ -p /data/local/tmp/ani_remote_input ] && FIFO=/data/local/tmp/ani_remote_input; [ -z "$FIFO" ] && [ -p /tmp/ani_remote_input ] && FIFO=/tmp/ani_remote_input; echo "$PID|$FIFO"';
+        const out = devInfo.isRoot ? await shellRoot(probeCmd) : await shell(probeCmd);
         const parts = out.split('|');
         const pid = (parts[0] || '').trim();
         const fifo = (parts[1] || '').trim();
-        const nowRunning = pid.length > 0;
+        const nowRunning = (pid.length > 0) || (fifo.length > 0);
         const changed = (nowRunning !== aniDetected) || (fifo !== aniFifoPath);
         aniDetected = nowRunning;
-        aniFifoPath = nowRunning ? fifo : '';
+        aniFifoPath = fifo;
         if (changed) {
-          if (nowRunning && aniFifoPath) {
-            log(`[input] AROMA-Next active (PID ${pid.split(/\s+/)[0]}) -> native remote touch active (${aniFifoPath}).`);
-          } else if (nowRunning && !aniFifoPath) {
+          if (aniFifoPath) {
+            log(`[input] AROMA-Next active${pid ? ' (PID ' + pid.split(/\s+/)[0] + ')' : ''} -> native remote touch active (${aniFifoPath}).`);
+          } else if (nowRunning) {
             log(`[input] AROMA-Next active (PID ${pid.split(/\s+/)[0]}), older binary without remote FIFO — relaunch via "Launch Touch GUI Live" for browser touch.`);
-          } else if (!nowRunning) {
+          } else {
             log('[input] Android OS active -> standard browser touch enabled.');
           }
         }
@@ -1141,8 +1142,12 @@
 
     function sendAniFifoLine(line) {
       if (!aniFifoPath) return;
-      const cmd = `(printf '%s\\n' '${line}' > ${aniFifoPath}) 2>/dev/null || su -c "printf '%s\\n' '${line}' > ${aniFifoPath}"`;
-      sendInputCmd(cmd);
+      const cmd = `echo "${line}" > ${aniFifoPath}`;
+      if (devInfo.isRoot) {
+        sendInputCmd(devInfo.isDirectRoot ? cmd : `su -c '${cmd}'`);
+      } else {
+        sendInputCmd(cmd);
+      }
     }
 
     function showTouchRipple(clientX, clientY) {
@@ -1290,7 +1295,7 @@
         await pushBytes(stageZip, zipBytes, 0o644, selectedPkg.name);
 
         const guiFlag = devInfo.isRecovery ? '' : '--android-gui ';
-        const launchInner = `mkdir -p ${workDir}; mv -f ${stageBin} ${workDir}/${binName}; mv -f ${stageZip} ${workDir}/package.zip; chmod 755 ${workDir}/${binName}; chcon u:object_r:system_file:s0 ${workDir}/${binName} 2>/dev/null || true; nohup ${workDir}/${binName} ${guiFlag}3 1 ${workDir}/package.zip >${workDir}/ani.log 2>&1 </dev/null &`;
+        const launchInner = `mkdir -p ${workDir}; mv -f ${stageBin} ${workDir}/aroma_installer; mv -f ${stageZip} ${workDir}/package.zip; chmod 755 ${workDir}/aroma_installer; chcon u:object_r:system_file:s0 ${workDir}/aroma_installer 2>/dev/null || true; nohup ${workDir}/aroma_installer ${guiFlag}3 1 ${workDir}/package.zip >${workDir}/ani.log 2>&1 </dev/null &`;
         await shellRoot(launchInner);
         setProgress(100, 'Launching AROMA-Next Touch GUI on device screen...');
         log(`[launch] Started ${binName} with ${selectedPkg.name}.`);
