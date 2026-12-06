@@ -1142,6 +1142,16 @@ void a_emergency_resume_ancestors(void);
 void ag_android_close(void);
 int  ag_android_fetch_url(const char * url, const char * dest_path);
 
+#ifdef ANI_DESKTOP_SIM
+void ag_sdl_set_config(int w, int h, const char * headless_png);
+unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
+                          unsigned char ** out_map, unsigned char * out_shifts);
+void ag_sdl_flush(void);
+void ag_sdl_close(void);
+void ani_sim_post_touch(int x, int y, byte state);
+void ani_sim_post_key(int code, int isdown);
+#endif
+
 //**********[ AROMA LOGGING ]**********//
 #define _AROMA_DEBUG_TAG "aroma"
 #ifndef _AROMA_NODEBUG

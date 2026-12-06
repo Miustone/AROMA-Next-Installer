@@ -7,7 +7,7 @@
 ###
 
 ini_set("rom_name",    "AROMA-Next-Installer");
-ini_set("rom_version", "26.12-RC6");
+ini_set("rom_version", "26.12-RC7");
 ini_set("rom_author",  "Miustone");
 ini_set("rom_device",  "Universal arm64/arm32");
 ini_set("rom_date",    "2026");
@@ -31,7 +31,7 @@ theme("amoled");
 #-- Step 1: Welcome
 viewbox(
     "AROMA-Next-Installer",
-    "<b>AROMA-Next-Installer (ANI)</b>  •  V26.12-RC6\n\n" +
+    "<b>AROMA-Next-Installer (ANI)</b>  •  V26.12-RC7\n\n" +
     "• <b>ANI-Online Module Hub (Top-Left Download Icon)</b>\n" +
     "  Browse, SHA-256 verify & download live AROMA-Next modules directly from GitHub.\n\n" +
     "• <b>Android Settings Hub (Top-Right Gear Icon)</b>\n" +
@@ -50,7 +50,7 @@ menubox(
     "ANI-Online Module Hub",    "Browse, SHA-256 verify & download/install live ecosystem modules", "@install",
     "Filemanager & Rescue",     "Root Modules, Conflict Scanner, Bootloop-Saver & 1-Tap Rollback",  "@default",
     "Run Sample Install",       "Test 5-Phase Live Install, Preflight Guard & Dry-Run simulation",    "@confirm",
-    "View Changelog",           "Read what is new in AROMA-Next-Installer V26.12-RC6",                "@update"
+    "View Changelog",           "Read what is new in AROMA-Next-Installer V26.12-RC7",                "@update"
 );
 
 if prop("install_mode.prop", "selected") == "1" then
@@ -66,7 +66,7 @@ endif;
 if prop("install_mode.prop", "selected") == "4" then
     textbox(
         "Changelog",
-        "AROMA-Next-Installer V26.12-RC6 Release Notes",
+        "AROMA-Next-Installer V26.12-RC7 Release Notes",
         "@update",
         resread("changelog.txt")
     );

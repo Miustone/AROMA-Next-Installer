@@ -409,11 +409,24 @@ static void * ev_input_thread(void * cookie) {
   
   return NULL;
 }
+#ifdef ANI_DESKTOP_SIM
+void ani_sim_post_touch(int x, int y, byte state) {
+  ev_post_touch(x, y, state);
+}
+void ani_sim_post_key(int code, int isdown) {
+  ev_post_message(code, isdown);
+}
+#endif
+
 //-- INIT INPUT DEVICE
 void ui_init() {
   ev_init();
 }
 int ev_init() {
+#ifdef ANI_DESKTOP_SIM
+  evthread_active = 1;
+  return 0;
+#else
   aipInit();
   //-- Create Watcher Thread
   evthread_active = 1;
@@ -421,12 +434,15 @@ int ev_init() {
   pthread_create(&input_thread_t, NULL, ev_input_thread, NULL);
   pthread_detach(input_thread_t);
   return 0;
+#endif
 }
 
 //-- RELEASE INPUT DEVICE
 void ev_exit(void) {
   evthread_active = 0;
+#ifndef ANI_DESKTOP_SIM
   aipRelease();
+#endif
   pthread_mutex_lock(&ani_haptic_lock);
   if (ani_haptic_ff_fd >= 0) {
     if (ani_haptic_ff_id >= 0) {

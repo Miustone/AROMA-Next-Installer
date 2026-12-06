@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "code": "id",
+    "name": "Bahasa Indonesia",
+    "rtl": false
+  },
+  "strings": {
+    "common": {
+      "ok": "OK",
+      "next": "Lanjut",
+      "back": "Kembali",
+      "cancel": "Batal",
+      "close": "Tutup",
+      "yes": "Ya",
+      "no": "Tidak"
+    },
+    "menu": {
+      "title": "Menu",
+      "about": "Tentang",
+      "appearance": "Tampilan",
+      "presets": "Preset",
+      "filemanager": "Manajer File (ANF)",
+      "quit": "Keluar Instalasi"
+    },
+    "appearance": {
+      "title": "Tampilan",
+      "theme": "Tema",
+      "accent": "Warna Aksen",
+      "icon_pack": "Paket Ikon",
+      "font": "Font",
+      "transition": "Transisi",
+      "ui_scale": "Skala UI (DPI)",
+      "font_size": "Ukuran Font",
+      "brightness": "Kecerahan",
+      "sound_pack": "Paket Suara",
+      "haptics": "Getaran",
+      "rotation": "Rotasi",
+      "language": "Bahasa"
+    },
+    "preflight": {
+      "title": "Pemeriksaan Keamanan"
+    },
+    "settings": {
+      "title": "Pengaturan",
+      "sec_appearance": "TAMPILAN",
+      "sec_tools": "ALAT",
+      "sec_installer": "INSTALER"
+    },
+    "install": {
+      "save_logs": "Simpan Log",
+      "hide_log": "Sembunyikan Log",
+      "show_log": "Tampilkan Log",
+      "abort": "Batalkan"
+    }
+  }
+}

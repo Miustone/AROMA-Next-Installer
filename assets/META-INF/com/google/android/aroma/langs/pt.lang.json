@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "code": "pt",
+    "name": "Português",
+    "rtl": false
+  },
+  "strings": {
+    "common": {
+      "ok": "OK",
+      "next": "Avançar",
+      "back": "Voltar",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "yes": "Sim",
+      "no": "Não"
+    },
+    "menu": {
+      "title": "Menu",
+      "about": "Sobre",
+      "appearance": "Aparência",
+      "presets": "Predefinições",
+      "filemanager": "Gerenciador (ANF)",
+      "quit": "Sair da instalação"
+    },
+    "appearance": {
+      "title": "Aparência",
+      "theme": "Tema",
+      "accent": "Cor de destaque",
+      "icon_pack": "Pacote de ícones",
+      "font": "Fonte",
+      "transition": "Transição",
+      "ui_scale": "Escala da UI (DPI)",
+      "font_size": "Tamanho da fonte",
+      "brightness": "Brilho",
+      "sound_pack": "Pacote de som",
+      "haptics": "Vibração",
+      "rotation": "Rotação",
+      "language": "Idioma"
+    },
+    "preflight": {
+      "title": "Verificação de segurança"
+    },
+    "settings": {
+      "title": "Configurações",
+      "sec_appearance": "APARÊNCIA",
+      "sec_tools": "FERRAMENTAS",
+      "sec_installer": "INSTALADOR"
+    },
+    "install": {
+      "save_logs": "Salvar logs",
+      "hide_log": "Ocultar log",
+      "show_log": "Mostrar log",
+      "abort": "Abortar"
+    }
+  }
+}

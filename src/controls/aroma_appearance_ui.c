@@ -752,6 +752,56 @@ static void aw_presets_submenu(AWINDOWP parent) {
 #define ASET_ACT_QUIT       16
 #define ASET_ACT_ICONPACK   17
 
+static const char * aw_language_display_name(const char * code) {
+  if (!code || !code[0] || strcmp(code, "en") == 0) return "English (EN)";
+  if (strcmp(code, "de") == 0) return "Deutsch (DE)";
+  if (strcmp(code, "es") == 0) return "Espanol (ES)";
+  if (strcmp(code, "fr") == 0) return "Francais (FR)";
+  if (strcmp(code, "it") == 0) return "Italiano (IT)";
+  if (strcmp(code, "pt") == 0) return "Portugues (PT)";
+  if (strcmp(code, "ru") == 0) return "Russian (RU)";
+  if (strcmp(code, "id") == 0) return "Indonesia (ID)";
+  return code;
+}
+
+static void aw_apply_language_cb(int idx, void * ctx) {
+  const char ** codes = (const char **) ctx;
+  ani_settings_set_lang(codes[idx]);
+}
+
+static byte aw_language_dialog(AWINDOWP parent) {
+  static const char * codes[8] = { "en", "de", "es", "fr", "it", "pt", "ru", "id" };
+  static const char * titles[8] = {
+    "English (EN)",
+    "Deutsch (DE)",
+    "Español (ES)",
+    "Français (FR)",
+    "Italiano (IT)",
+    "Português (PT)",
+    "Русский (RU)",
+    "Bahasa Indonesia (ID)"
+  };
+  static const char * descs[8] = {
+    "Default system localization (.lang.json)",
+    "Deutsche Benutzeroberfläche (.lang.json)",
+    "Interfaz en español (.lang.json)",
+    "Interface en français (.lang.json)",
+    "Interfaccia in italiano (.lang.json)",
+    "Interface em português (.lang.json)",
+    "Русский интерфейс (.lang.json)",
+    "Antarmuka Bahasa Indonesia (.lang.json)"
+  };
+  const char * cur = ani_settings_get_lang();
+  int active_idx = 0;
+  int i;
+  for (i = 0; i < 8; i++) {
+    if (cur && strcmp(cur, codes[i]) == 0) active_idx = i;
+  }
+  return aw_live_picker_loop(parent, ani_tr("appearance.language", "Language"),
+                             titles, descs, 8, active_idx, 52,
+                             aw_apply_language_cb, (void *) codes);
+}
+
 static const char * aw_icon_pack_display_name(const char * id) {
   if (!id || !id[0] || strcmp(id, "auto") == 0) return "Auto (Matches Theme)";
   if (strcmp(id, "material3") == 0) return "Material 3 Expressive";
@@ -896,7 +946,7 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
     if (cur_fsize == 100) snprintf(v_fsize, sizeof(v_fsize), "Balanced (100%%)");
     else snprintf(v_fsize, sizeof(v_fsize), "%d%%", cur_fsize);
     snprintf(v_trans,  sizeof(v_trans),  "%s", aw_transition_display_name(aui_get_user_transition()));
-    snprintf(v_lang,   sizeof(v_lang),   "%s", (cur_lang && strcmp(cur_lang, "de") == 0) ? "Deutsch (DE)" : "English (EN)");
+    snprintf(v_lang,   sizeof(v_lang),   "%s", aw_language_display_name(cur_lang));
     snprintf(v_about,  sizeof(v_about),  "V%s  •  Display & Hardware Info", AROMA_VERSION);
 
     /* Build layout items in content space */
@@ -1299,12 +1349,9 @@ static byte aw_android_settings_hub(AWINDOWP parent) {
         aw_reopen_appearance = 1;
         keep_hub = 0;
         break;
-      case ASET_ACT_LANG: {
-        const char * cur = ani_settings_get_lang();
-        ani_settings_set_lang((cur && strcmp(cur, "de") == 0) ? "en" : "de");
-        vibrate(15);
-        any_changed = 1;
-      } break;
+      case ASET_ACT_LANG:
+        if (aw_language_dialog(parent)) any_changed = 1;
+        break;
       case ASET_ACT_ANF:
         afm_run(parent, NULL);
         return 3;

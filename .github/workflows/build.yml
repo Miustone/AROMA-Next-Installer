@@ -138,6 +138,16 @@ jobs:
           cp -rf templates/demo/* staging_demo/
           (cd staging_demo && zip -r9 ../dist/AROMA-Next-Demo.zip .)
 
+      - name: Build PC Desktop Simulator (SDL2 Linux x86_64) & Headless Engine Screenshots
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsdl2-dev pkg-config
+          bash tools/build_desktop_sim.sh out/bin/ani-sim-linux-x86_64
+          mkdir -p out/visual_tests
+          timeout 15 ./out/bin/ani-sim-linux-x86_64 --res 1080x2400 --headless-shot out/visual_tests/real_engine_phone_1080x2400.png dist/AROMA-Next-Installer.zip
+          timeout 15 ./out/bin/ani-sim-linux-x86_64 --res 2560x1600 --headless-shot out/visual_tests/real_engine_landscape_2560x1600.png dist/AROMA-Next-Installer.zip
+          ls -lh out/visual_tests/real_engine_*.png
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -264,6 +274,7 @@ jobs:
             out/bin/aroma_installer-arm32
             out/bin/busybox-arm64
             out/bin/busybox-arm32
+            out/bin/ani-sim-linux-x86_64
 
   trigger-downstream:
     name: Trigger Downstream aroma-next-action Rebuilds

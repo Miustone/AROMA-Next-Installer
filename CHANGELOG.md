@@ -4,6 +4,17 @@ All notable changes in **AROMA-Next-Installer** are documented per release below
 
 ---
 
+## [V26.12-RC7] — 2026-12-06
+
+### 💻 Wave 3 Completion: Native PC Desktop Simulator, ANI Wizard Studio & 8-Language Localization
+- **Native PC Desktop Simulator (`ani-sim-linux-x86_64`, `src/libs/graph_sdl.c`, `tools/build_desktop_sim.sh`):** Compiles the real 32-bit ARGB8888 AROMA-Next C engine natively on Linux x86_64 via SDL2 — run `ani-sim [--res 1080x2400|1440x3120|1600x2560|2560x1600] <installer.zip>` on your PC with mouse-as-touch, scroll-wheel swipe, `F12` instant PNG screenshots, keyboard shortcuts (`Esc`/`Enter`/`Up`/`Down`), and automatic Dry-Run safety!
+- **Real Full-Engine Headless CI Screenshots (`--headless-shot`):** GitHub Actions now boots the actual `AROMA-Next-Installer.zip` inside `ani-sim-linux-x86_64` headless without X11/Wayland and captures full FreeType + SDF Vector Icon + Top-Bar screenshots at `1080×2400` and `2560×1600` on every push!
+- **Interactive IBM Carbon ANI Wizard & Theme Studio (`site/studio.html`):** Visual browser-based designer on [miustone.github.io/AROMA-Next-Installer/studio.html](https://miustone.github.io/AROMA-Next-Installer/studio.html) — build, live-preview across all 6 ANI Themes, Accent Colors, 3 Vector Icon Packs & Phone/Tablet/Landscape viewports, and export valid `ani-wizard.json` or `aroma-config` in one click.
+- **8-Language Live UTF-8 `.lang.json` Support (`assets/.../langs/*.lang.json`, `src/controls/aroma_appearance_ui.c`):** Added full `.lang.json` localization packs for **English (`en`)**, **Deutsch (`de`)**, **Español (`es`)**, **Français (`fr`)**, **Italiano (`it`)**, **Português (`pt`)**, **Русский (`ru`)**, and **Bahasa Indonesia (`id`)**, with a dedicated live Language Picker in the Settings Hub and automated 8-pack JSON schema validation in CI.
+- **Complete Legacy `META-INF` Modernization:** Removed 244 KB of 2013 `CERT.RSA`/`CERT.SF`/`MANIFEST.MF` signatures and replaced the obsolete 258 KB 2013 32-bit ARMv7 ELF `update-binary-installer` with a clean 1.7 KB universal 64/32-bit 5-Phase POSIX script + `$ANI_BUSYBOX sh` fallback.
+
+---
+
 ## [V26.12-RC6] — 2026-12-06
 
 ### 🎯 Clean-Slate Architecture Slim-Down (-47% ZIP Size, ~45 MB Less RAM)

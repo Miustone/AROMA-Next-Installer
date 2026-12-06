@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "code": "ru",
+    "name": "Русский",
+    "rtl": false
+  },
+  "strings": {
+    "common": {
+      "ok": "ОК",
+      "next": "Далее",
+      "back": "Назад",
+      "cancel": "Отмена",
+      "close": "Закрыть",
+      "yes": "Да",
+      "no": "Нет"
+    },
+    "menu": {
+      "title": "Меню",
+      "about": "О программе",
+      "appearance": "Оформление",
+      "presets": "Пресеты",
+      "filemanager": "Файловый менеджер (ANF)",
+      "quit": "Выйти из установки"
+    },
+    "appearance": {
+      "title": "Оформление",
+      "theme": "Тема",
+      "accent": "Акцентный цвет",
+      "icon_pack": "Набор иконок",
+      "font": "Шрифт",
+      "transition": "Анимация",
+      "ui_scale": "Масштаб UI (DPI)",
+      "font_size": "Размер шрифта",
+      "brightness": "Яркость",
+      "sound_pack": "Звуковая тема",
+      "haptics": "Виброотклик",
+      "rotation": "Поворот экрана",
+      "language": "Язык"
+    },
+    "preflight": {
+      "title": "Проверка безопасности"
+    },
+    "settings": {
+      "title": "Настройки",
+      "sec_appearance": "ОФОРМЛЕНИЕ",
+      "sec_tools": "ИНСТРУМЕНТЫ",
+      "sec_installer": "УСТАНОВЩИК"
+    },
+    "install": {
+      "save_logs": "Сохранить лог",
+      "hide_log": "Скрыть лог",
+      "show_log": "Показать лог",
+      "abort": "Прервать"
+    }
+  }
+}

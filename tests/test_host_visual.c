@@ -193,13 +193,19 @@ static void test_sha256_vectors(void) {
 
 /* ---- Test 2: .lang.json (EN & DE) Completeness Validation ---- */
 static void test_lang_json_packs(void) {
-  static const char * files[2] = {
+  static const char * files[8] = {
     "assets/META-INF/com/google/android/aroma/langs/en.lang.json",
-    "assets/META-INF/com/google/android/aroma/langs/de.lang.json"
+    "assets/META-INF/com/google/android/aroma/langs/de.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/es.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/fr.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/it.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/pt.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/ru.lang.json",
+    "assets/META-INF/com/google/android/aroma/langs/id.lang.json"
   };
-  static const char * req_sections[5] = { "common", "menu", "appearance", "preflight", "settings" };
+  static const char * req_sections[6] = { "common", "menu", "appearance", "preflight", "settings", "install" };
   int fi;
-  for (fi = 0; fi < 2; fi++) {
+  for (fi = 0; fi < 8; fi++) {
     FILE * f = fopen(files[fi], "rb");
     assert(f != NULL);
     fseek(f, 0, SEEK_END);
@@ -213,18 +219,21 @@ static void test_lang_json_packs(void) {
     ani_json_err_t err;
     ani_json_val_t * root = ani_json_parse(buf, (size_t) sz, &err);
     assert(root != NULL && root->type == ANI_JSON_OBJECT);
+    const ani_json_val_t * meta = ani_json_obj_get(root, "meta");
+    assert(meta != NULL && ani_json_str(ani_json_obj_get(meta, "code"), NULL) != NULL);
     const ani_json_val_t * strings = ani_json_obj_get(root, "strings");
     assert(strings != NULL && strings->type == ANI_JSON_OBJECT);
     int si;
-    for (si = 0; si < 5; si++) {
+    for (si = 0; si < 6; si++) {
       assert(ani_json_obj_get(strings, req_sections[si]) != NULL);
     }
     const ani_json_val_t * app = ani_json_obj_get(strings, "appearance");
     assert(ani_json_str(ani_json_obj_get(app, "icon_pack"), NULL) != NULL);
+    assert(ani_json_str(ani_json_obj_get(app, "language"), NULL) != NULL);
     ani_json_free(root);
     free(buf);
   }
-  printf("[PASS] test_lang_json_packs (en.lang.json + de.lang.json)\n");
+  printf("[PASS] test_lang_json_packs (8 UTF-8 .lang.json packs: en/de/es/fr/it/pt/ru/id)\n");
 }
 
 /* ---- Test 3: Settings (.aroma-next.conf) & Preset (.anipreset) Roundtrip ---- */

@@ -445,19 +445,54 @@ int main(int argc, char ** argv) {
       a_set_volkey_mode(1);
       want_android_gui = 0;
     }
+#ifdef ANI_DESKTOP_SIM
+    else if (strcmp(argv[argi], "--res") == 0 && argi + 1 < argc) {
+      argi++;
+      int rw = 1080, rh = 2400;
+      if (sscanf(argv[argi], "%dx%d", &rw, &rh) == 2) {
+        ag_sdl_set_config(rw, rh, NULL);
+      }
+    }
+    else if (strcmp(argv[argi], "--headless-shot") == 0 && argi + 1 < argc) {
+      argi++;
+      ag_sdl_set_config(0, 0, argv[argi]);
+    }
+#endif
     argi++;
   }
 
   int rem = argc - argi;
+  char * arg_api = NULL;
+  char * arg_fd  = NULL;
+  char * arg_zip = NULL;
+#ifdef ANI_DESKTOP_SIM
+  /* Desktop simulator allows concise `ani-sim [--res WxH] <zipfile>` and defaults to safe Dry-Run */
+  ani_set_dry_run(1);
+  if (rem == 1) {
+    arg_api = (char *) "3";
+    arg_fd  = (char *) "1";
+    arg_zip = argv[argi];
+  }
+  else if (rem == 3) {
+    arg_api = argv[argi];
+    arg_fd  = argv[argi + 1];
+    arg_zip = argv[argi + 2];
+  }
+  else {
+    fprintf(stderr, "Usage: ani-sim [--res 1080x2400] [--headless-shot out.png] <installer.zip>\n");
+    return 1;
+  }
+#else
   //-- Check Arguments (<api> <outfd> <zipfile>)
   if (rem != 3) {
     LOGE("Unexpected Number of Arguments (%d)\n", rem);
     return 1;
   }
 
-  char * arg_api = argv[argi];
-  char * arg_fd  = argv[argi + 1];
-  char * arg_zip = argv[argi + 2];
+  arg_api = argv[argi];
+  arg_fd  = argv[argi + 1];
+  arg_zip = argv[argi + 2];
+#endif
 
   //-- Resolve & Init Temporary Dir (Recovery: /tmp/aroma, Android BOOTMODE=1: /dev/tmp/aroma or $AROMA_TMP)
   a_init_tmp_paths();
@@ -527,9 +562,11 @@ run_volkey_fallback:
 
   //-- Mute Parent & Recovery Compositor (Touch GUI mode only)
   a_install_crash_guards();
+#ifndef ANI_DESKTOP_SIM
   if (parent_pid) {
     a_pause_ancestors();
   }
+#endif
 
   //-- Init Zip
   LOGS("Open Archive\n");

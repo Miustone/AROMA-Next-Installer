@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="g100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANI Wizard Studio — AROMA-Next-Installer</title>
+  <meta name="description" content="Interactive visual designer & live previewer for AROMA-Next-Installer ani-wizard.json and aroma-config installers across all 6 themes and 3 vector icon packs." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .studio-wrap {
+      padding: 64px 0 48px;
+      min-height: 100vh;
+    }
+    .studio-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 24px 0 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .studio-top h1 {
+      font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+      font-weight: 300;
+      margin: 4px 0 0;
+      letter-spacing: -0.01em;
+    }
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(290px, 340px) minmax(320px, 1fr) minmax(320px, 420px);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .studio-grid { grid-template-columns: 1fr 1fr; }
+      .studio-code-col { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--layer-1);
+      border: 1px solid var(--border);
+    }
+    .panel__hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+    .panel__body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 0.75rem;
+      color: var(--text-2);
+      font-family: "IBM Plex Mono", monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .field input, .field select, .field textarea {
+      background: var(--bg);
+      color: var(--text-1);
+      border: 1px solid var(--border);
+      border-bottom: 2px solid var(--border-strong);
+      padding: 9px 11px;
+      font-family: "IBM Plex Sans", sans-serif;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-bottom-color: var(--accent);
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .page-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .page-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      color: var(--text-1);
+      font-size: 0.85rem;
+      text-align: left;
+    }
+    .page-chip.active {
+      border-left-color: var(--accent);
+      background: var(--layer-2);
+    }
+    .page-chip small {
+      color: var(--text-2);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.72rem;
+    }
+    .chip-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      background: var(--layer-2);
+      color: var(--text-1);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-family: "IBM Plex Mono", monospace;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--accent); color: #fff; background: var(--accent); }
+    .mini-btn--danger:hover { border-color: #da1e28; background: #da1e28; }
+
+    /* Live Device Preview Frame */
+    .preview-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 16px 24px;
+    }
+    .vp-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .vp-btn {
+      padding: 6px 10px;
+      background: var(--bg);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+    .vp-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .device-shell {
+      width: 340px;
+      height: 640px;
+      border: 2px solid var(--border-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
+    }
+    .device-shell.tablet { width: 440px; height: 590px; }
+    .device-shell.landscape { width: 100%; max-width: 560px; height: 370px; }
+    .device-shell.carbon-mode { border-radius: 4px; }
+
+    .ani-top-accent { height: 2px; width: 100%; display: none; }
+    .ani-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 8px;
+    }
+    .ani-top-btn {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      border: 1px solid transparent;
+    }
+    .ani-top-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: center;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ani-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ani-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .ani-icon-box {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .ani-body-text {
+      font-size: 0.84rem;
+      line-height: 1.5;
+      white-space: pre-line;
+      opacity: 0.9;
+    }
+    .ani-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-left: 3px solid transparent;
+      transition: background 0.15s ease;
+    }
+    .ani-option__dot {
+      width: 16px;
+      height: 16px;
+      border: 2px solid currentColor;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: 10px;
+    }
+    .ani-option__meta { display: flex; flex-direction: column; gap: 2px; }
+    .ani-option__title { font-size: 0.86rem; font-weight: 500; }
+    .ani-option__sub { font-size: 0.74rem; opacity: 0.72; }
+
+    .ani-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .ani-btn {
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .code-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+    .code-tab-btn {
+      flex: 1;
+      padding: 11px 12px;
+      background: transparent;
+      color: var(--text-2);
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .code-tab-btn.active {
+      color: var(--text-1);
+      border-bottom-color: var(--accent);
+      background: var(--layer-2);
+    }
+    .code-out {
+      margin: 0;
+      padding: 14px;
+      background: #0d0d0d;
+      color: #f4f4f4;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      overflow: auto;
+      max-height: 580px;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <header class="cds-header" role="banner">
+    <a class="cds-header__brand" href="index.html">
+      <span class="cds-header__prefix">ANI</span>
+      <span class="cds-header__name">AROMA-Next Installer</span>
+    </a>
+    <nav class="cds-header__nav" aria-label="Primary">
+      <a href="index.html#capabilities">Capabilities</a>
+      <a href="index.html#downloads">Downloads</a>
+      <a href="studio.html" style="color:var(--text-1);border-bottom:2px solid var(--accent);">Wizard Studio</a>
+      <a href="https://github.com/Miustone/AROMA-Next-Installer/blob/main/docs/WIKI.md" target="_blank" rel="noopener">Wiki</a>
+    </nav>
+    <div class="cds-header__actions">
+      <button id="themeToggle" class="cds-header__btn" type="button" title="Toggle IBM Carbon Gray 100 / White">
+        <span class="mono" id="themeLabel">G100</span>
+      </button>
+      <a class="cds-header__btn cds-header__btn--primary" href="https://github.com/Miustone/AROMA-Next-Installer/releases/latest" target="_blank" rel="noopener">
+        Releases &#8599;
+      </a>
+    </div>
+  </header>
+
+  <main class="studio-wrap">
+    <div class="container">
+      <div class="studio-top">
+        <div>
+          <span class="mono" style="font-size:0.75rem;color:var(--accent);letter-spacing:0.1em;">WAVE 3 DEVELOPER PLATFORM · V26.12-RC7</span>
+          <h1>ANI Wizard &amp; Theme Studio</h1>
+        </div>
+        <div class="chip-actions">
+          <button class="cds-btn cds-btn--secondary" type="button" id="btnCopyCode">Copy Code</button>
+          <button class="cds-btn cds-btn--primary" type="button" id="btnDownloadCode">Download File &darr;</button>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <!-- Column 1: Visual Editor -->
+        <section class="panel" aria-label="Wizard Configuration">
+          <div class="panel__hdr">
+            <span>01 / Package &amp; Pages</span>
+            <span class="mono" id="pageCounter">4 Pages</span>
+          </div>
+          <div class="panel__body">
+            <div class="field">
+              <label for="romName">Package / ROM Name</label>
+              <input id="romName" type="text" value="My Custom ROM / Module" />
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="romVer">Version</label>
+                <input id="romVer" type="text" value="26.12" />
+              </div>
+              <div class="field">
+                <label for="romAuthor">Author</label>
+                <input id="romAuthor" type="text" value="Miustone" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="aniTheme">Theme</label>
+                <select id="aniTheme">
+                  <option value="carbon" selected>IBM Carbon</option>
+                  <option value="amoled">AMOLED Modern</option>
+                  <option value="material_dark">Material Dark</option>
+                  <option value="material_light">Material Light</option>
+                  <option value="nord">Nord Slate</option>
+                  <option value="highcontrast">High-Contrast AAA</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="aniAccent">Accent Color</label>
+                <select id="aniAccent">
+                  <option value="#0F62FE" selected>IBM Blue 60</option>
+                  <option value="#DA1E28">IBM Red 60</option>
+                  <option value="#00E5FF">Cyan Pulse</option>
+                  <option value="#4CAF50">Emerald</option>
+                  <option value="#A855F7">Violet</option>
+                  <option value="#FF9800">Amber</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="aniIconPack">Vector Icon Pack</label>
+              <select id="aniIconPack">
+                <option value="carbon" selected>IBM Design Icons (0px)</option>
+                <option value="material3">Material 3 Expressive</option>
+                <option value="material2">Material 2 Classic</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Wizard Steps</label>
+              <div class="page-list" id="pageList"></div>
+              <div class="chip-actions" style="margin-top:6px;">
+                <button class="mini-btn" type="button" data-add="viewbox">+ Info</button>
+                <button class="mini-btn" type="button" data-add="selectbox">+ Radio</button>
+                <button class="mini-btn" type="button" data-add="checkbox">+ Check</button>
+                <button class="mini-btn" type="button" data-add="preflight">+ Preflight</button>
+                <button class="mini-btn mini-btn--danger" type="button" id="btnDelPage">Remove</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="pgTitle">Selected Page Title</label>
+              <input id="pgTitle" type="text" />
+            </div>
+            <div class="field">
+              <label for="pgDesc">Subtitle / Body Text</label>
+              <textarea id="pgDesc" rows="3"></textarea>
+            </div>
+            <div class="field" id="itemsField">
+              <label for="pgItems">Options (one per line: Title | Subtitle)</label>
+              <textarea id="pgItems" rows="4"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Column 2: Live Interactive Device Preview -->
+        <section class="panel" aria-label="Live Device Preview">
+          <div class="panel__hdr">
+            <span>02 / Live Preview</span>
+            <span class="mono" id="previewMeta">1080×2400 · Carbon</span>
+          </div>
+          <div class="preview-stage">
+            <div class="vp-bar">
+              <button class="vp-btn active" type="button" data-vp="phone">Phone 1080×2400</button>
+              <button class="vp-btn" type="button" data-vp="tablet">Tablet 1600×2560</button>
+              <button class="vp-btn" type="button" data-vp="landscape">Landscape 2560×1600</button>
+            </div>
+
+            <div class="device-shell carbon-mode" id="deviceShell">
+              <div class="ani-top-accent" id="aniTopAccent"></div>
+              <div class="ani-top-bar" id="aniTopBar">
+                <div class="ani-top-btn" id="aniOnlineBtn" title="ANI-Online Hub">&#8595;</div>
+                <div class="ani-top-title" id="aniTitleText">Welcome</div>
+                <div class="ani-top-btn" id="aniGearBtn" title="Settings Hub">&#9881;</div>
+              </div>
+              <div class="ani-content" id="aniContent"></div>
+              <div class="ani-nav" id="aniNav">
+                <button class="ani-btn" id="aniBtnBack" type="button">&larr; Back</button>
+                <button class="ani-btn" id="aniBtnNext" type="button">Next &rarr;</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Column 3: Live Export Code -->
+        <section class="panel studio-code-col" aria-label="Generated Code">
+          <div class="panel__hdr">
+            <span>03 / Live Export</span>
+            <span class="mono" id="codeFileName">ani-wizard.json</span>
+          </div>
+          <div class="code-tabs">
+            <button class="code-tab-btn active" type="button" data-fmt="json">ani-wizard.json</button>
+            <button class="code-tab-btn" type="button" data-fmt="edify">aroma-config (Edify)</button>
+          </div>
+          <pre class="code-out" id="codeOut"></pre>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const THEMES = {
+      carbon:        { bg: '#161616', card: '#262626', fg: '#F4F4F4', sub: '#C6C6C6', border: '#393939', radius: '0px',  carbon: true },
+      amoled:        { bg: '#000000', card: '#111418', fg: '#F5F7FA', sub: '#9AA5B1', border: '#1F2933', radius: '14px', carbon: false },
+      material_dark: { bg: '#121316', card: '#1E2025', fg: '#E6E1E5', sub: '#CAC4D0', border: '#2D3038', radius: '14px', carbon: false },
+      material_light:{ bg: '#F8F9FA', card: '#FFFFFF', fg: '#1A1C1E', sub: '#5F6368', border: '#DADCE0', radius: '14px', carbon: false },
+      nord:          { bg: '#2E3440', card: '#3B4252', fg: '#ECEFF4', sub: '#D8DEE9', border: '#4C566A', radius: '12px', carbon: false },
+      highcontrast:  { bg: '#000000', card: '#000000', fg: '#FFFFFF', sub: '#FFFF00', border: '#FFFFFF', radius: '6px',  carbon: false }
+    };
+
+    let state = {
+      romName: 'My Custom ROM / Module',
+      romVer: '26.12',
+      romAuthor: 'Miustone',
+      theme: 'carbon',
+      accent: '#0F62FE',
+      iconPack: 'carbon',
+      viewport: 'phone',
+      fmt: 'json',
+      activePage: 0,
+      pages: [
+        {
+          id: 'welcome',
+          type: 'viewbox',
+          title: 'Welcome',
+          desc: 'Welcome to My Custom ROM / Module.\n\nPowered by AROMA-Next-Installer V26.12-RC7 with native TLS 1.3, bundled NDK BusyBox, and 5-Phase Live Install.',
+          items: []
+        },
+        {
+          id: 'profile',
+          type: 'selectbox',
+          title: 'Installation Profile',
+          desc: 'Choose your preferred installation preset:',
+          prop: 'profile.prop',
+          selected: [0],
+          items: [
+            { title: 'Balanced (Recommended)', sub: 'Optimized performance and battery life' },
+            { title: 'Performance', sub: 'High refresh rate and aggressive governor' },
+            { title: 'Minimal', sub: 'Core binaries only — smallest footprint' }
+          ]
+        },
+        {
+          id: 'addons',
+          type: 'checkbox',
+          title: 'Optional Components',
+          desc: 'Select extra modules to install systemlessly:',
+          prop: 'addons.prop',
+          selected: [0, 2],
+          items: [
+            { title: 'Google Sans Font Pack', sub: 'Clean modern system typography' },
+            { title: 'Audio Engine Tweaks', sub: 'Low-latency speaker tuning' },
+            { title: 'ANI Rescue Tools', sub: 'Bootloop-Saver & 1-Tap Snapshot Rollback' }
+          ]
+        },
+        {
+          id: 'preflight',
+          type: 'preflight',
+          title: 'Preflight & Safety Guard',
+          desc: 'Verifies SHA-256 package integrity, battery >= 15%, free /data >= 128 MB, and creates an active-slot boot snapshot before flashing.',
+          items: []
+        }
+      ]
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escJsonStr(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n'); }
+
+    function renderPageList() {
+      const box = $('pageList');
+      box.innerHTML = '';
+      state.pages.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'page-chip' + (idx === state.activePage ? ' active' : '');
+        btn.innerHTML = `<span>${idx + 1}. ${p.title}</span><small>${p.type}</small>`;
+        btn.onclick = () => { state.activePage = idx; syncFormFromPage(); renderAll(); };
+        box.appendChild(btn);
+      });
+      $('pageCounter').textContent = `${state.pages.length} Pages`;
+    }
+
+    function syncFormFromPage() {
+      const p = state.pages[state.activePage];
+      $('pgTitle').value = p.title || '';
+      $('pgDesc').value = p.desc || '';
+      const hasItems = p.type === 'selectbox' || p.type === 'checkbox';
+      $('itemsField').style.display = hasItems ? 'flex' : 'none';
+      $('pgItems').value = (p.items || []).map(it => `${it.title} | ${it.sub}`).join('\n');
+    }
+
+    function renderPreview() {
+      const t = THEMES[state.theme];
+      const p = state.pages[state.activePage];
+      const shell = $('deviceShell');
+      shell.className = 'device-shell'
+        + (state.viewport === 'tablet' ? ' tablet' : state.viewport === 'landscape' ? ' landscape' : '')
+        + (t.carbon ? ' carbon-mode' : '');
+      shell.style.background = t.bg;
+      shell.style.color = t.fg;
+
+      $('aniTopAccent').style.display = t.carbon ? 'block' : 'none';
+      $('aniTopAccent').style.background = state.accent;
+      $('aniTopBar').style.background = t.carbon ? '#161616' : t.card;
+      $('aniTopBar').style.borderBottomColor = t.border;
+      $('aniTitleText').textContent = p.title;
+
+      const btnRadius = state.iconPack === 'carbon' || t.carbon ? '0px' : '10px';
+      [$('aniOnlineBtn'), $('aniGearBtn')].forEach(el => {
+        el.style.borderRadius = btnRadius;
+        el.style.borderColor = t.border;
+        el.style.color = state.accent;
+      });
+
+      const content = $('aniContent');
+      content.innerHTML = '';
+
+      const hero = document.createElement('div');
+      hero.className = 'ani-hero-row';
+      const iconChar = p.type === 'preflight' ? '✓' : p.type === 'checkbox' ? '☑' : p.type === 'selectbox' ? '◎' : '★';
+      const icoBg = state.iconPack === 'carbon' ? 'transparent' : (state.iconPack === 'material2' ? state.accent : state.accent + '26');
+      const icoFg = state.iconPack === 'material2' ? '#FFFFFF' : state.accent;
+      const icoBorder = state.iconPack === 'carbon' ? `1px solid ${state.accent}` : 'none';
+      const icoRad = state.iconPack === 'carbon' ? '0px' : (state.iconPack === 'material2' ? '8px' : '12px');
+      hero.innerHTML = `
+        <div class="ani-icon-box" style="background:${icoBg};color:${icoFg};border:${icoBorder};border-radius:${icoRad};">${iconChar}</div>
+        <div>
+          <div style="font-weight:600;font-size:0.96rem;">${state.romName}</div>
+          <div style="font-size:0.74rem;color:${t.sub};font-family:'IBM Plex Mono',monospace;">v${state.romVer} · ${state.romAuthor}</div>
+        </div>`;
+      content.appendChild(hero);
+
+      const desc = document.createElement('div');
+      desc.className = 'ani-body-text';
+      desc.style.color = t.sub;
+      desc.textContent = p.desc;
+      content.appendChild(desc);
+
+      if (p.type === 'preflight') {
+        ['SHA-256 Package Integrity — PASS', 'Battery Level (84% >= 15%) — PASS', 'Free /data Storage (48 GB >= 128 MB) — PASS', 'Active Slot _a Snapshot Ready — PASS'].forEach(line => {
+          const row = document.createElement('div');
+          row.className = 'ani-option';
+          row.style.background = t.card;
+          row.style.borderColor = t.border;
+          row.style.borderLeftColor = '#42BE65';
+          row.style.borderRadius = t.radius;
+          row.innerHTML = `<span style="color:#42BE65;font-weight:700;">✓</span><span style="font-size:0.82rem;">${line}</span>`;
+          content.appendChild(row);
+        });
+      }
+
+      if (p.items && p.items.length) {
+        p.items.forEach((it, i) => {
+          const isSel = (p.selected || []).includes(i);
+          const row = document.createElement('div');
+          row.className = 'ani-option';
+          row.style.background = t.card;
+          row.style.borderColor = isSel && !t.carbon ? state.accent : t.border;
+          row.style.borderLeftColor = isSel ? state.accent : 'transparent';
+          row.style.borderRadius = t.radius;
+          const dotRad = p.type === 'selectbox' ? '50%' : (t.carbon ? '0px' : '4px');
+          row.innerHTML = `
+            <div class="ani-option__dot" style="border-radius:${dotRad};border-color:${isSel ? state.accent : t.sub};background:${isSel ? state.accent : 'transparent'};color:#fff;">${isSel ? '✓' : ''}</div>
+            <div class="ani-option__meta">
+              <span class="ani-option__title">${it.title}</span>
+              <span class="ani-option__sub" style="color:${t.sub};">${it.sub}</span>
+            </div>`;
+          row.onclick = () => {
+            if (p.type === 'selectbox') {
+              p.selected = [i];
+            } else {
+              p.selected = isSel ? p.selected.filter(x => x !== i) : [...(p.selected || []), i];
+            }
+            renderAll();
+          };
+          content.appendChild(row);
+        });
+      }
+
+      $('aniNav').style.background = t.carbon ? '#161616' : t.card;
+      $('aniNav').style.borderTopColor = t.border;
+      $('aniBtnBack').style.borderRadius = t.radius;
+      $('aniBtnBack').style.background = t.carbon ? '#393939' : 'transparent';
+      $('aniBtnBack').style.borderColor = t.border;
+      $('aniBtnBack').style.color = t.fg;
+      $('aniBtnBack').disabled = state.activePage === 0;
+      $('aniBtnBack').style.opacity = state.activePage === 0 ? '0.45' : '1';
+
+      $('aniBtnNext').style.borderRadius = t.radius;
+      $('aniBtnNext').style.background = state.accent;
+      $('aniBtnNext').style.color = '#FFFFFF';
+      $('aniBtnNext').textContent = state.activePage === state.pages.length - 1 ? 'Install →' : 'Next →';
+
+      const vpLabel = state.viewport === 'tablet' ? '1600×2560' : state.viewport === 'landscape' ? '2560×1600' : '1080×2400';
+      $('previewMeta').textContent = `${vpLabel} · ${state.theme}`;
+    }
+
+    function generateJson() {
+      const obj = {
+        schema: 1,
+        meta: {
+          rom_name: state.romName,
+          rom_version: state.romVer,
+          rom_author: state.romAuthor,
+          theme: state.theme,
+          icon_pack: state.iconPack
+        },
+        pages: state.pages.map(p => {
+          const out = { id: p.id, type: p.type, title: p.title, text: p.desc };
+          if (p.prop) out.prop = p.prop;
+          if (p.items && p.items.length) {
+            out.items = p.items.map((it, idx) => ({
+              title: it.title,
+              subtitle: it.sub,
+              selected: (p.selected || []).includes(idx)
+            }));
+          }
+          return out;
+        })
+      };
+      return JSON.stringify(obj, null, 2);
+    }
+
+    function generateEdify() {
+      let out = `# Generated by ANI Wizard Studio (V26.12-RC7)\n`;
+      out += `ini_set("rom_name",    "${escJsonStr(state.romName)}");\n`;
+      out += `ini_set("rom_version", "${escJsonStr(state.romVer)}");\n`;
+      out += `ini_set("rom_author",  "${escJsonStr(state.romAuthor)}");\n\n`;
+      out += `fontresload("0", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;", "12");\n`;
+      out += `fontresload("1", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;", "14");\n`;
+      out += `theme("${state.theme}");\n\n`;
+
+      state.pages.forEach(p => {
+        if (p.type === 'viewbox') {
+          out += `viewbox(\n  "${escJsonStr(p.title)}",\n  "${escJsonStr(p.desc)}",\n  "@welcome"\n);\n\n`;
+        } else if (p.type === 'preflight') {
+          out += `if preflight("${escJsonStr(p.title)}", "15", "128") == "1" then\n`;
+          out += `  install("Installing", "Flashing ${escJsonStr(state.romName)}...", "@install", "Completed!");\n`;
+          out += `endif;\n\n`;
+        } else if (p.type === 'selectbox' || p.type === 'checkbox') {
+          const fn = p.type;
+          const prop = p.prop || `${p.id}.prop`;
+          out += `${fn}(\n  "${escJsonStr(p.title)}",\n  "${escJsonStr(p.desc)}",\n  "@customize",\n  "${prop}"`;
+          (p.items || []).forEach((it, idx) => {
+            const sel = (p.selected || []).includes(idx) ? 1 : 0;
+            out += `,\n  "${escJsonStr(it.title)}", "${escJsonStr(it.sub)}", ${sel}`;
+          });
+          out += `\n);\n\n`;
+        }
+      });
+      return out;
+    }
+
+    function renderCode() {
+      $('codeFileName').textContent = state.fmt === 'json' ? 'ani-wizard.json' : 'aroma-config';
+      $('codeOut').textContent = state.fmt === 'json' ? generateJson() : generateEdify();
+    }
+
+    function renderAll() {
+      renderPageList();
+      renderPreview();
+      renderCode();
+    }
+
+    $('romName').oninput = (e) => { state.romName = e.target.value; renderAll(); };
+    $('romVer').oninput = (e) => { state.romVer = e.target.value; renderAll(); };
+    $('romAuthor').oninput = (e) => { state.romAuthor = e.target.value; renderAll(); };
+    $('aniTheme').onchange = (e) => { state.theme = e.target.value; renderAll(); };
+    $('aniAccent').onchange = (e) => { state.accent = e.target.value; renderAll(); };
+    $('aniIconPack').onchange = (e) => { state.iconPack = e.target.value; renderAll(); };
+
+    $('pgTitle').oninput = (e) => { state.pages[state.activePage].title = e.target.value; renderAll(); };
+    $('pgDesc').oninput = (e) => { state.pages[state.activePage].desc = e.target.value; renderAll(); };
+    $('pgItems').oninput = (e) => {
+      const lines = e.target.value.split('\n').filter(l => l.trim());
+      state.pages[state.activePage].items = lines.map(l => {
+        const parts = l.split('|');
+        return { title: (parts[0] || '').trim(), sub: (parts[1] || '').trim() };
+      });
+      renderAll();
+    };
+
+    document.querySelectorAll('[data-add]').forEach(btn => {
+      btn.onclick = () => {
+        const type = btn.dataset.add;
+        const n = state.pages.length + 1;
+        state.pages.push({
+          id: `${type}_${n}`,
+          type,
+          title: type === 'preflight' ? 'Preflight Guard' : `Step ${n}`,
+          desc: 'Describe this step for your users.',
+          prop: (type === 'selectbox' || type === 'checkbox') ? `step_${n}.prop` : undefined,
+          selected: [0],
+          items: (type === 'selectbox' || type === 'checkbox')
+            ? [{ title: 'Option A', sub: 'Primary choice' }, { title: 'Option B', sub: 'Alternative choice' }]
+            : []
+        });
+        state.activePage = state.pages.length - 1;
+        syncFormFromPage();
+        renderAll();
+      };
+    });
+
+    $('btnDelPage').onclick = () => {
+      if (state.pages.length <= 1) return;
+      state.pages.splice(state.activePage, 1);
+      if (state.activePage >= state.pages.length) state.activePage = state.pages.length - 1;
+      syncFormFromPage();
+      renderAll();
+    };
+
+    $('aniBtnBack').onclick = () => {
+      if (state.activePage > 0) { state.activePage--; syncFormFromPage(); renderAll(); }
+    };
+    $('aniBtnNext').onclick = () => {
+      if (state.activePage < state.pages.length - 1) { state.activePage++; syncFormFromPage(); renderAll(); }
+    };
+
+    document.querySelectorAll('[data-vp]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-vp]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.viewport = btn.dataset.vp;
+        renderPreview();
+      };
+    });
+
+    document.querySelectorAll('[data-fmt]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-fmt]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.fmt = btn.dataset.fmt;
+        renderCode();
+      };
+    });
+
+    $('btnCopyCode').onclick = async () => {
+      await navigator.clipboard.writeText($('codeOut').textContent);
+      $('btnCopyCode').textContent = 'Copied ✓';
+      setTimeout(() => $('btnCopyCode').textContent = 'Copy Code', 1500);
+    };
+
+    $('btnDownloadCode').onclick = () => {
+      const name = $('codeFileName').textContent;
+      const blob = new Blob([$('codeOut').textContent], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+    };
+
+    $('themeToggle').onclick = () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'g100' ? 'white' : 'g100';
+      document.documentElement.setAttribute('data-theme', next);
+      $('themeLabel').textContent = next === 'g100' ? 'G100' : 'WHITE';
+    };
+
+    syncFormFromPage();
+    renderAll();
+  </script>
+</body>
+</html>

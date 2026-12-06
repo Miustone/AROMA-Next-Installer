@@ -505,6 +505,47 @@ static byte ag_init_android() {
   return 1;
 }
 
+#ifdef ANI_DESKTOP_SIM
+static byte ag_init_sdl() {
+  int w = 0, h = 0, pitch = 0;
+  byte * map = NULL;
+  byte shifts[4] = {0, 8, 16, 24};
+  if (!ag_sdl_init(&w, &h, &pitch, &map, shifts)) {
+    return 0;
+  }
+
+  memset(&ag_fbf, 0, sizeof(ag_fbf));
+  memset(&ag_fbv, 0, sizeof(ag_fbv));
+  ag_fbv.xres           = (uint32_t) w;
+  ag_fbv.yres           = (uint32_t) h;
+  ag_fbv.bits_per_pixel = 32;
+  ag_fbf.line_length    = (uint32_t) pitch;
+  ag_fbf.smem_len       = (uint32_t) (pitch * h);
+
+  ag_32     = 1;
+  agclp     = 4;
+  ag_fbsz   = (dword)(w * h * 4);
+  ag_fbuf32 = map;
+  ag_bz32   = (dword *) malloc(ag_fbsz);
+  if (ag_bz32 != NULL) {
+    memset(ag_bz32, 0, ag_fbsz);
+  }
+
+  colorspace_positions[0] = shifts[0];
+  colorspace_positions[1] = shifts[1];
+  colorspace_positions[2] = shifts[2];
+  colorspace_positions[3] = shifts[3];
+
+  ag_canvas(&ag_c, w, h);
+  ag_prev32 = (color *) calloc((size_t) w * (size_t) h, sizeof(color));
+  ag_base_dp = ag_calc_dp(w, h);
+  ag_dp      = ag_compute_scaled_dp(ag_base_dp, ag_ui_scale_pct);
+  ag_blank(NULL);
+  ag_display_backend = 4;
+  return 1;
+}
+#endif
+
 //-- INITIALIZING AMARULLZ GRAPHIC
 byte ag_init() {
   if (ag_display_backend != 0) {
@@ -513,6 +554,10 @@ byte ag_init() {
 
   const char * pref = getenv("AROMA_DISPLAY");
   byte ok = 0;
+#ifdef ANI_DESKTOP_SIM
+  (void) pref;
+  ok = ag_init_sdl();
+#else
   if (pref && strcmp(pref, "android") == 0) {
     ok = ag_init_android();
   }
@@ -535,6 +580,7 @@ byte ag_init() {
       ok = ag_init_drm();
     }
   }
+#endif
 
   if (!ok) {
     LOGE("GRAPH ERROR: No display backend (fbdev/DRM/Android SurfaceControl) could be initialized\n");
@@ -763,7 +809,7 @@ void ag_close() {
     if (ag_rot != 0) {
       ag_set_rotation(0);
     }
-    int fadesz = (ag_display_backend == 3) ? 0 : acfg()->fadeframes;
+    int fadesz = (ag_display_backend == 3 || ag_display_backend == 4) ? 0 : acfg()->fadeframes;
     
     if (fadesz > 0) {
       CANVAS cbg;
@@ -808,7 +854,7 @@ void ag_close() {
       ag_ccanvas(&cbg);
     }
     
-    if (ag_display_backend != 3) {
+    if (ag_display_backend != 3 && ag_display_backend != 4) {
       ag_draw(&ag_c, &ag_recovery, 0, 0);
       ag_sync();
     }
@@ -850,6 +896,12 @@ void ag_close() {
   }
   ag_prev_dirty = 0;
   ag_ccanvas(&ag_c);
+#ifdef ANI_DESKTOP_SIM
+  if (ag_display_backend == 4) {
+    ag_sdl_close();
+  }
+  else
+#endif
   if (ag_display_backend == 3) {
     ag_android_close();
   }
@@ -1326,6 +1378,12 @@ void ag_setcaret(int x, int y, int h) {
   ag_caret[3] = 1;
 }
 static void ag_flush_backend(void) {
+#ifdef ANI_DESKTOP_SIM
+  if (ag_display_backend == 4) {
+    ag_sdl_flush();
+    return;
+  }
+#endif
   if (ag_display_backend == 3) {
     ag_android_flush();
   }
