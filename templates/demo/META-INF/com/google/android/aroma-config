@@ -210,7 +210,7 @@ viewbox(
     "@install"
 );
 
-ini_set("text_next", "Next >");
+ini_set("text_next", "Next");
 if preflight("Pre-Flash Safety Guard", "15", "128") == "1" then
     install(
         "Demo Installation",

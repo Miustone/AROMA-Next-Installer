@@ -82,6 +82,7 @@ void RegisterAroma() {
   RegisterFunction("boot_snapshot", AROMA_BOOT_SNAPSHOT); //-- CREATE BOOT/INIT_BOOT/DTBO SNAPSHOT
   RegisterFunction("check_module_conflicts", AROMA_CHECK_MODULE_CONFLICTS); //-- MODULE FILE CONFLICT SCANNER
   RegisterFunction("download_file", AROMA_DOWNLOAD_FILE); //-- TLS + SHA-256-PINNED ASSET DOWNLOADER
+  RegisterFunction("online_hub",    AROMA_ONLINE_HUB);    //-- BUILT-IN ANI-ONLINE MODULE HUB
   //-- DIALOG UI FUNCTIONS
   RegisterFunction("alert",         AROMA_ALERT);         //-- ALERT DIALOG
   RegisterFunction("textdialog",    AROMA_TEXTDIALOG);    //-- TEXT DIALOG

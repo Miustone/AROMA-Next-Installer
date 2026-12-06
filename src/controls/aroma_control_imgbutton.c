@@ -149,7 +149,26 @@ ACONTROLP imgbtn_reinit(
   
   int txtDrawW = 0;
   if (text != NULL) {
-    snprintf(vtext, 64, "<b>%s</b>", text);
+    char clean_txt[56];
+    snprintf(clean_txt, sizeof(clean_txt), "%s", text);
+    if (img != NULL) {
+      /* Strip redundant ASCII arrows when a crisp vector arrow icon is rendered beside the text */
+      size_t clen = strlen(clean_txt);
+      while (clen > 0 && (clean_txt[clen - 1] == '>' || clean_txt[clen - 1] == ' ')) {
+        if (clean_txt[clen - 1] == '>') {
+          clean_txt[--clen] = '\0';
+          while (clen > 0 && clean_txt[clen - 1] == ' ') clean_txt[--clen] = '\0';
+          break;
+        }
+        break;
+      }
+      if (clean_txt[0] == '<') {
+        char * p = clean_txt + 1;
+        while (*p == ' ') p++;
+        memmove(clean_txt, p, strlen(p) + 1);
+      }
+    }
+    snprintf(vtext, 64, "<b>%s</b>", clean_txt);
     
     //-- Initializing Text Metrics
     if ((isflat == 3) || (isflat == 4) || (isflat == 5)) {

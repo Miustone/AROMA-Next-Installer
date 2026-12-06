@@ -1,13 +1,13 @@
 ﻿###
-# AROMA-Next-Installer — Clean Base Installer Configuration
+# AROMA-Next-Installer (ANI) — Unified Base Installer, ANI-Online Hub & Rescue Starter
 # Copyright (C) 2026 Miustone | Based on AROMA Installer (C) 2011-2013 amarullz
 #
-# Use this clean template as the starting point for your own ROM, kernel, or mod.
-# Want to explore every UI control, language, theme & font? Flash AROMA-Next-Demo.zip!
+# Ready to flash as a standalone ANI-Online Module Hub & Rescue ZIP, or customize
+# aroma-config + updater-script as the clean starting point for your ROM / Kernel / Mod!
 ###
 
 ini_set("rom_name",    "AROMA-Next-Installer");
-ini_set("rom_version", "26.11");
+ini_set("rom_version", "26.12-RC6");
 ini_set("rom_author",  "Miustone");
 ini_set("rom_device",  "Universal arm64/arm32");
 ini_set("rom_date",    "2026");
@@ -15,7 +15,7 @@ ini_set("rom_date",    "2026");
 #-- Modern HiDPI Splash with classic AROMA nostalgia echo animation
 anisplash(
     3,
-    "splash/a1", 450,
+    "splash/a1", 400,
     "splash/a2", 30,
     "splash/a3", 30,
     "splash/a4", 30,
@@ -31,66 +31,62 @@ theme("amoled");
 #-- Step 1: Welcome
 viewbox(
     "AROMA-Next-Installer",
-    "Welcome to <b>AROMA-Next-Installer</b>\n" +
-    "64-bit DRM/KMS NextGen Engine  •  V26.11\n\n\n" +
-    "<b>What you can do right here:</b>\n\n" +
-    "• <b>Live Themes & Fonts</b>\n" +
-    "  Tap the 3-dot menu below anytime to switch Themes or any of the 7 bundled Fonts on the fly.\n\n" +
-    "• <b>AROMA-Next-Filemanager</b>\n" +
-    "  Manage Root Modules (/data/adb/modules), Internal Storage, and System Partitions directly from Recovery.\n\n" +
-    "• <b>Clean Base Template</b>\n" +
-    "  Customize aroma-config and updater-script to build your own modern flashable ROM, Kernel, or Mod.\n\n\n" +
-    "<i>Tip: Flash AROMA-Next-Demo.zip if you want to explore the full interactive showcase of all controls.</i>",
+    "<b>AROMA-Next-Installer (ANI)</b>  •  V26.12-RC6\n\n" +
+    "• <b>ANI-Online Module Hub (Top-Left Download Icon)</b>\n" +
+    "  Browse, SHA-256 verify & download live AROMA-Next modules directly from GitHub.\n\n" +
+    "• <b>Android Settings Hub (Top-Right Gear Icon)</b>\n" +
+    "  Switch between 6 Themes (incl. IBM Carbon), Vector Icon Packs, Fonts, Scale & EN/DE anytime.\n\n" +
+    "• <b>ANF Filemanager & Rescue Toolkit</b>\n" +
+    "  Manage Magisk / KernelSU / APatch modules, Bootloop-Saver & 1-Tap Boot Snapshot Rollback.",
     "@welcome"
 );
 
-#-- Step 2: Clean Example Options
-selectbox(
-    "Install Mode",
-    "Choose what to do in this base installer template:",
-    "@default",
+#-- Step 2: Hub Launcher
+menubox(
+    "AROMA-Next Hub",
+    "Choose what to launch — or tap the top-left Download icon anytime for ANI-Online:",
+    "@apps",
     "install_mode.prop",
-    "Standard Install",    "Run the sample installation script",                       1,
-    "Open Filemanager",    "Launch integrated AROMA-Next-Filemanager & Module Manager", 0,
-    "View Changelog",      "Read what is new in AROMA-Next-Installer V26.11",          0
+    "ANI-Online Module Hub",    "Browse, SHA-256 verify & download/install live ecosystem modules", "@install",
+    "Filemanager & Rescue",     "Root Modules, Conflict Scanner, Bootloop-Saver & 1-Tap Rollback",  "@default",
+    "Run Sample Install",       "Test 5-Phase Live Install, Preflight Guard & Dry-Run simulation",    "@confirm",
+    "View Changelog",           "Read what is new in AROMA-Next-Installer V26.12-RC6",                "@update"
 );
 
-if prop("install_mode.prop", "selected.0") == "2" then
+if prop("install_mode.prop", "selected") == "1" then
+    online_hub();
+    exit("");
+endif;
+
+if prop("install_mode.prop", "selected") == "2" then
     filemanager();
     exit("");
 endif;
 
-if prop("install_mode.prop", "selected.0") == "3" then
+if prop("install_mode.prop", "selected") == "4" then
     textbox(
         "Changelog",
-        "AROMA-Next-Installer Release Notes",
+        "AROMA-Next-Installer V26.12-RC6 Release Notes",
         "@update",
         resread("changelog.txt")
     );
 endif;
 
-#-- Step 3: Ready to Install
-ini_set("text_next", "Install Now");
-viewbox(
-    "Ready to Install",
-    "The installer is ready to run.\n\n" +
-    "Press <b>Install Now</b> to continue, or <b>Back</b> to change your selection.",
-    "@install"
-);
-
-ini_set("text_next", "Next >");
-
-install(
-    "Installing",
-    "Running sample installation script...",
-    "@install",
-    "Installation finished cleanly."
-);
+#-- Step 3: Preflight Guard + Sample Install
+ini_set("text_next", "Next");
+if preflight("Preflight & Safety Guard", "15", "128") == "1" then
+    install(
+        "Installing",
+        "Running 5-Phase sample installation...",
+        "@install",
+        "Installation finished cleanly."
+    );
+endif;
 
 ini_set("text_next", "Finish");
 viewbox(
     "Completed",
-    "<b>AROMA-Next-Installer</b> finished successfully.\n\n" +
-    "Press <b>Finish</b> to return to Recovery.",
+    "<b>AROMA-Next-Installer</b> finished cleanly.\n\n" +
+    "Press <b>Finish</b> to exit.",
     "@info"
 );

@@ -152,6 +152,7 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
       ag_textf(&bg, titW, (agw() - titW) / 2 + 1, sbH + pad + 1, title, acfg()->titlebg_g, 1);
     }
     ag_text(&bg, titW, (agw() - titW) / 2, sbH + pad, title, acfg()->titlefg, 1);
+    aui_draw_top_online(&bg);
     aui_draw_top_gear(&bg);
 
     /* Top Tab Grid: align outer edges with card margin (agdp() * 4) on Material 3 */

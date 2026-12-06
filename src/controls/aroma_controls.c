@@ -974,6 +974,11 @@ dword aw_dispatch(AWINDOWP win) {
             win->touchIndex = -2;
             break;
           }
+          if (!on_dialog_window && aui_online_hit(atev.x, atev.y)) {
+            vibrate(14);
+            win->touchIndex = -3;
+            break;
+          }
           if (win->controln > 0) {
             int i;
             
@@ -1001,6 +1006,14 @@ dword aw_dispatch(AWINDOWP win) {
               msg = aw_msg(200, 0, 0, 0);
             }
           }
+          else if (win->touchIndex == -3) {
+            win->touchIndex = -1;
+            if (!on_dialog_window && aui_online_hit(atev.x, atev.y)) {
+              ani_audio_play("tap");
+              atev.d = 0;
+              msg = aw_msg(201, 0, 0, 0);
+            }
+          }
           else if (win->touchIndex != -1) {
             ACONTROLP ctl = (ACONTROLP) win->controls[win->touchIndex];
             
@@ -1025,6 +1038,13 @@ dword aw_dispatch(AWINDOWP win) {
         break;
     }
     
+    if (aw_gm(msg) == 201) {
+      if (!atev.d && !on_dialog_window) {
+        ani_online_hub(win);
+        msg = aw_msg(7, 0, 0, 0);
+      }
+    }
+
     if (aw_gm(msg) == 200) {
       if (!atev.d) {
         if (!on_dialog_window) {

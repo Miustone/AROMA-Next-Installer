@@ -778,6 +778,66 @@ byte aui_gear_hit(int x, int y) {
           y >= gy - tol && y <= gy + gh + tol) ? 1 : 0;
 }
 
+/* Persistent Top-Left ANI-Online Download Icon (symmetrical mirror to top-right Settings Gear) */
+static void aui_online_rect(int * ox, int * oy, int * ow, int * oh) {
+  int sbH  = aui_statusbar_height();
+  int capH = aui_top_cap_h();
+  int sz   = min(capH - (agdp() * 2), agdp() * 16);
+  if (sz < agdp() * 12) sz = agdp() * 12;
+  int padL = agdp() * 4;
+  *ow = sz;
+  *oh = sz;
+  *ox = padL;
+  *oy = sbH + ((capH - sz) / 2);
+}
+
+void aui_draw_top_online(CANVAS * cv) {
+  if (!cv) return;
+  int ox, oy, ow, oh;
+  aui_online_rect(&ox, &oy, &ow, &oh);
+
+  int r = (acfg()->btnroundsz <= 2) ? max(acfg()->btnroundsz * agdp() / 2, 1) : (oh / 2);
+  color bg  = ag_calculatealpha(acfg()->titlebg, acfg()->controlbg, 150);
+  color rim = ag_calculatealpha(acfg()->titlebg, acfg()->border, 150);
+  ag_roundgrad(cv, ox, oy, ow, oh, rim, rim, r);
+  if (ow > 2 && oh > 2) {
+    ag_roundgrad(cv, ox + 1, oy + 1, ow - 2, oh - 2, bg, bg, max(r - 1, 1));
+  }
+
+  /* Crisp vector downward download arrow + tray in titlefg (accent tip on Carbon) */
+  int cx = ox + (ow / 2);
+  int cy = oy + (oh / 2);
+  int st = max(ow / 11, 2);
+  int topY  = cy - (ow * 27) / 100;
+  int tipY  = cy + (ow * 8) / 100;
+  int trayY = cy + (ow * 24) / 100;
+  int halfW = (ow * 24) / 100;
+  color fg  = acfg()->titlefg;
+  color hi  = aui_is_carbon() ? ag_calculatealpha(acfg()->selectbg, AG_COLOR_WHITE, 65) : fg;
+
+  /* Vertical shaft */
+  ag_rect(cv, cx - (st / 2), topY, st, (tipY - topY), hi);
+  /* Chevron arrowhead (45-deg symmetric wings) */
+  int arm = max((ow * 16) / 100, 4);
+  int k;
+  for (k = 0; k <= arm; k++) {
+    ag_rect(cv, cx - k - (st / 2), tipY - k - (st / 2), st, st, hi);
+    ag_rect(cv, cx + k - (st / 2), tipY - k - (st / 2), st, st, hi);
+  }
+  /* Bottom tray bar + crisp side ticks */
+  ag_rect(cv, cx - halfW, trayY, halfW * 2, st, fg);
+  ag_rect(cv, cx - halfW, trayY - (st * 2), st, st * 2, fg);
+  ag_rect(cv, cx + halfW - st, trayY - (st * 2), st, st * 2, fg);
+}
+
+byte aui_online_hit(int x, int y) {
+  int ox, oy, ow, oh;
+  aui_online_rect(&ox, &oy, &ow, &oh);
+  int tol = agdp() * 4;
+  return (x >= ox - tol && x <= ox + ow + tol &&
+          y >= oy - tol && y <= oy + oh + tol) ? 1 : 0;
+}
+
 int aui_nav_gap(void) {
   return agdp() * 4;
 }
@@ -860,6 +920,7 @@ void aui_setbg(char * titlev) {
   aui_draw_statusbar(&aui_win_bg, sbH);
   ag_textf(&aui_win_bg, drawW, titX + 1, titY + 1, title, acfg()->titlebg_g, 1);
   ag_text(&aui_win_bg, drawW, titX, titY, title, acfg()->titlefg, 1);
+  aui_draw_top_online(&aui_win_bg);
   aui_draw_top_gear(&aui_win_bg);
 }
 

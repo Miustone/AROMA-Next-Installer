@@ -2208,6 +2208,23 @@ Value * AROMA_DOWNLOAD_FILE(const char * name, State * state, int argc, Expr * a
   return StringValue(strdup(ok ? "1" : "0"));
 }
 
+//*
+//* online_hub() - Launch built-in ANI-Online Ecosystem Module Hub
+//*
+Value * AROMA_ONLINE_HUB(const char * name, State * state, int argc, Expr * argv[]) {
+  (void) argv;
+  if (argc != 0) {
+    return ErrorAbort(state, "%s() expects 0 args, got %d", name, argc);
+  }
+  if (a_volkey_mode()) {
+    return StringValue(strdup("0"));
+  }
+  aui_ensure_ready();
+  byte ok = ani_online_hub(NULL);
+  aui_isbgredraw = 1;
+  return StringValue(strdup(ok ? "1" : "0"));
+}
+
 /************************************[ AROMA EDIFY REGISTER ]************************************/
 
 //*
