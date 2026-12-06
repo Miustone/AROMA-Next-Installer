@@ -48,7 +48,6 @@ static dword                           ag_fbsz = 0;
 static word              *             ag_fbuf = NULL;    //-- FrameBuffer Direct Memory
 static byte              *             ag_fbuf32 = NULL;
 static word              *             ag_b = NULL;       //-- FrameBuffer Cache Memory
-static dword             *             ag_bf32 = NULL;
 static word              *             ag_bz = NULL;      //-- FrameBuffer Cache Memory (16-bit fbdev)
 static dword             *             ag_bz32 = NULL;
 static color             *             ag_prev32 = NULL;  //-- Previous Presented 32-bit ARGB8888 Frame (for fast fades)
@@ -66,10 +65,6 @@ static pthread_t                       ag_pthread;     //-- FrameBuffer Thread V
 static byte                            ag_isrun;
 static byte                            ag_16strd;
 static int                             ag_16w;
-static PNGFONTS                        AG_SMALL_FONT;  //-- Fonts Variables
-static PNGFONTS                        AG_BIG_FONT;
-static byte                            AG_SMALL_FONT_FT = 0; //-- Small Font is Freetype
-static byte                            AG_BIG_FONT_FT = 0;  //-- Big Font is Freetype
 static int                             ag_dp;          //-- Device Pixel
 static int                             ag_base_dp = 0; //-- Unscaled balanced DP
 static int                             ag_ui_scale_pct = 100; //-- User UI scale (%)
@@ -78,76 +73,6 @@ static byte                            ag_font_onload = 0;
 static byte                            ag_oncopybusy = 0;
 static int                             ag_caret[4] = {0, 0, 0, 0}; //-- Caret, x,y,h,status
 static int                             screenshoot_cnt = 1;
-/*
- RG B0 RG B0
- B0 RG B0 RG
-
-
- R0 GB R0
- GB R0 GB
-*/
-static const byte dither_tresshold_r[64] = {
-  1, 7, 3, 5, 0, 8, 2, 6,
-  7, 1, 5, 3, 8, 0, 6, 2,
-  3, 5, 0, 8, 2, 6, 1, 7,
-  5, 3, 8, 0, 6, 2, 7, 1,
-  0, 8, 2, 6, 1, 7, 3, 5,
-  8, 0, 6, 2, 7, 1, 5, 3,
-  2, 6, 1, 7, 3, 5, 0, 8,
-  6, 2, 7, 1, 5, 3, 8, 0
-};
-static const byte dither_tresshold_g[64] = {
-  1, 3, 2, 2, 3, 1, 2, 2,
-  2, 2, 0, 4, 2, 2, 4, 0,
-  3, 1, 2, 2, 1, 3, 2, 2,
-  2, 2, 4, 0, 2, 2, 0, 4,
-  1, 3, 2, 2, 3, 1, 2, 2,
-  2, 2, 0, 4, 2, 2, 4, 0,
-  3, 1, 2, 2, 1, 3, 2, 2,
-  2, 2, 4, 0, 2, 2, 0, 4
-};
-static const byte dither_tresshold_b[64] = {
-  5, 3, 8, 0, 6, 2, 7, 1,
-  3, 5, 0, 8, 2, 6, 1, 7,
-  8, 0, 6, 2, 7, 1, 5, 3,
-  0, 8, 2, 6, 1, 7, 3, 5,
-  6, 2, 7, 1, 5, 3, 8, 0,
-  2, 6, 1, 7, 3, 5, 0, 8,
-  7, 1, 5, 3, 8, 0, 6, 2,
-  1, 7, 3, 5, 0, 8, 2, 6
-};
-/*
-static const byte dither_tresshold_r[64]={
-   0, 6, 2, 8, 0, 6, 2, 8,
-   4, 2, 6, 4, 4, 2, 6, 4,
-   1, 7, 1, 7, 1, 7, 1, 7,
-   5, 3, 5, 3, 5, 3, 5, 3,
-   0, 6, 2, 8, 0, 6, 2, 8,
-   4, 2, 6, 4, 4, 2, 6, 4,
-   1, 7, 1, 7, 1, 7, 1, 7,
-   5, 3, 5, 3, 5, 3, 5, 3
-};
-static const byte dither_tresshold_g[64]={
-   0, 3, 1, 4, 0, 3, 1, 4,
-   2, 1, 3, 2, 2, 1, 3, 2,
-   1, 4, 0, 3, 1, 4, 0, 3,
-   3, 2, 2, 1, 3, 2, 2, 1,
-   0, 3, 1, 4, 0, 3, 1, 4,
-   2, 1, 3, 2, 2, 1, 3, 2,
-   1, 4, 0, 3, 1, 4, 0, 3,
-   3, 2, 2, 1, 3, 2, 2, 1
-};
-static const byte dither_tresshold_b[64]={
-   0, 6, 2, 8, 0, 6, 2, 8,
-   4, 2, 6, 4, 4, 2, 6, 4,
-   1, 7, 1, 7, 1, 7, 1, 7,
-   5, 3, 5, 3, 5, 3, 5, 3,
-   0, 6, 2, 8, 0, 6, 2, 8,
-   4, 2, 6, 4, 4, 2, 6, 4,
-   1, 7, 1, 7, 1, 7, 1, 7,
-   5, 3, 5, 3, 5, 3, 5, 3
-};
-*/
 static int colorspace_positions[4] = {0, 0, 0, 0};
 static int ag_rot = 0; /* Full screen rotation: 0, 90, 180, 270 deg clockwise */
 int * ag_getcolorspace() {
@@ -164,29 +89,19 @@ void ag_changecolorspace(int r, int g, int b, int a) {
     int x, y;
     
     for (y = 0; y < ag_fbv.yres; y++) {
-      int yp = y * ag_fbv.xres;
       int yd = (ag_fbf.line_length * y);
       
       for (x = 0; x < ag_fbv.xres; x++) {
-        int xy = yp + x;
         int dxy = yd + (x * agclp);
-        ag_bf32[xy] = ag_rgb32(
-                        ag_fbuf32[dxy + (colorspace_positions[0] >> 3)],
-                        ag_fbuf32[dxy + (colorspace_positions[1] >> 3)],
-                        ag_fbuf32[dxy + (colorspace_positions[2] >> 3)]);
-        ag_setpixel(&ag_c, x, y, (color) ag_bf32[xy]);
+        color px = (color) ag_rgb32(
+                     ag_fbuf32[dxy + (colorspace_positions[0] >> 3)],
+                     ag_fbuf32[dxy + (colorspace_positions[1] >> 3)],
+                     ag_fbuf32[dxy + (colorspace_positions[2] >> 3)]);
+        ag_setpixel(&ag_c, x, y, px);
       }
     }
     ag_mark_dirty_all(&ag_c);
   }
-}
-color ag_dodither_rgb(int x, int y, byte sr, byte sg, byte sb) {
-  (void) x; (void) y;
-  return ag_rgb(sr, sg, sb);
-}
-color ag_dodither(int x, int y, dword col) {
-  (void) x; (void) y;
-  return ((color) col) | 0xFF000000U;
 }
 
 /* ---- Dirty-Rect Tracking Helpers ---------------------------------------- */
@@ -474,9 +389,10 @@ static byte ag_init_fbdev() {
       ag_fb = -1;
       return 0;
     }
-    ag_bf32 = (dword *) malloc(ag_fbsz);
     ag_bz32 = (dword *) malloc(ag_fbsz);
-    memset(ag_bf32, 0, ag_fbsz);
+    if (ag_bz32 != NULL) {
+      memset(ag_bz32, 0, ag_fbsz);
+    }
 
     if (ag_fbv.red.length == 8 && ag_fbv.green.length == 8 && ag_fbv.blue.length == 8) {
       colorspace_positions[0] = ag_fbv.red.offset;
@@ -494,16 +410,14 @@ static byte ag_init_fbdev() {
     ag_blank(NULL);
     int x, y;
     for (y = 0; y < ag_fbv.yres; y++) {
-      int yp = y * ag_fbv.xres;
       int yd = (ag_fbf.line_length * y);
       for (x = 0; x < ag_fbv.xres; x++) {
-        int xy = yp + x;
         int dxy = yd + (x * agclp);
-        ag_bf32[xy] = ag_rgb32(
-                        ag_fbuf32[dxy + (colorspace_positions[0] >> 3)],
-                        ag_fbuf32[dxy + (colorspace_positions[1] >> 3)],
-                        ag_fbuf32[dxy + (colorspace_positions[2] >> 3)]);
-        ag_setpixel(&ag_c, x, y, (color) ag_bf32[xy]);
+        color px = (color) ag_rgb32(
+                     ag_fbuf32[dxy + (colorspace_positions[0] >> 3)],
+                     ag_fbuf32[dxy + (colorspace_positions[1] >> 3)],
+                     ag_fbuf32[dxy + (colorspace_positions[2] >> 3)]);
+        ag_setpixel(&ag_c, x, y, px);
       }
     }
     ag_mark_dirty_all(&ag_c);
@@ -533,10 +447,10 @@ static byte ag_init_drm() {
   agclp     = 4;
   ag_fbsz   = (dword)(w * h * 4);
   ag_fbuf32 = map;
-  ag_bf32   = (dword *) malloc(ag_fbsz);
   ag_bz32   = (dword *) malloc(ag_fbsz);
-  memset(ag_bf32, 0, ag_fbsz);
-  memset(ag_bz32, 0, ag_fbsz);
+  if (ag_bz32 != NULL) {
+    memset(ag_bz32, 0, ag_fbsz);
+  }
 
   colorspace_positions[0] = shifts[0];
   colorspace_positions[1] = shifts[1];
@@ -572,10 +486,10 @@ static byte ag_init_android() {
   agclp     = 4;
   ag_fbsz   = (dword)(w * h * 4);
   ag_fbuf32 = map;
-  ag_bf32   = (dword *) malloc(ag_fbsz);
   ag_bz32   = (dword *) malloc(ag_fbsz);
-  memset(ag_bf32, 0, ag_fbsz);
-  memset(ag_bz32, 0, ag_fbsz);
+  if (ag_bz32 != NULL) {
+    memset(ag_bz32, 0, ag_fbsz);
+  }
 
   colorspace_positions[0] = shifts[0];
   colorspace_positions[1] = shifts[1];
@@ -902,11 +816,6 @@ void ag_close() {
   }
   
   if (ag_32 == 1) {
-    if (ag_bf32 != NULL) {
-      free(ag_bf32);
-      ag_bf32 = NULL;
-    }
-    
     if (ag_bz32 != NULL) {
       free(ag_bz32);
       ag_bz32 = NULL;
@@ -2211,28 +2120,6 @@ byte ag_rectopa(CANVAS * _b, int x, int y, int w, int h, color cl, byte l) {
   return 1;
 }
 //-- Draw Rounded Gradient Rectangle
-void ag_dither(byte * qe, int qp, int qx, int dthx, int dthy, int dthw, int dthh, byte r, byte g, byte b) {
-  byte errb[3] = {r, g, b};
-  int dtht = dthx + dthy;
-  int dthr = (dtht  ) % 3;
-  int dthg = (dtht + 1) % 3;
-  int dthb = (dtht + 2) % 3;
-  
-  if (dthx < dthw - 1) {
-    qe[qx + 3 + dthr] += errb[dthr];
-  }
-  
-  if (dthy < dthh - 1) {
-    qx = ((qp * dthw) + dthx) * 3;
-    qe[qx + dthg] += errb[dthg];
-    
-    if (dthx > 0) {
-      qe[qx - 3 + dthb] += errb[dthb];
-    }
-  }
-}
-
-
 #define ag_rndsave(a,b,c) a=min( a+((byte) (((b+c)  * 255) / 4)) , 255)
 byte ag_roundgrad(CANVAS * _b, int x, int y, int w, int h, color cl1, color cl2, int roundsz) {
   return ag_roundgrad_ex(_b, x, y, w, h, cl1, cl2, roundsz, 1, 1, 1, 1);
@@ -2399,15 +2286,7 @@ byte ag_fontready(byte isbig) {
   if (ag_font_onload) {
     return 0;
   }
-  
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    return aft_fontready(isbig);
-  }
-  
-  PNGFONTS * fnt = isbig ? &AG_BIG_FONT : &AG_SMALL_FONT;
-  return fnt->loaded;
+  return aft_fontready(isbig);
 }
 int ag_bulletwidth(byte isbig) {
   if (!ag_fontready(isbig)) {
@@ -2445,23 +2324,14 @@ byte ag_loadsmallfont(char * fontname, byte is_freetype, char * relativeto) {
   }
   
   ag_font_onload = 1;
+  int sz = (is_freetype > 0) ? (is_freetype + 1) : 13;
+  char * base = (relativeto != NULL) ? relativeto : (char *) AROMA_DIR "/";
   byte r = 0;
-  
-  if ((is_freetype != 0) && (relativeto != NULL)) {
-    AG_SMALL_FONT_FT = 0;
-    r = aft_load(fontname, is_freetype + 1, 0, relativeto);
-    
-    if (r) {
-      AG_SMALL_FONT_FT = 1;
-    }
+  if (fontname != NULL && fontname[0] != '\0') {
+    r = aft_load(fontname, sz, 0, base);
   }
-  else {
-    apng_closefont(&AG_SMALL_FONT);
-    r = apng_loadfont(&AG_SMALL_FONT, fontname);
-    
-    if (r) {
-      AG_SMALL_FONT_FT = 0;
-    }
+  if (!r) {
+    r = aft_load("ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf", sz, 0, (char *) AROMA_DIR "/");
   }
   
   ag_font_onload = 0;
@@ -2474,29 +2344,20 @@ byte ag_loadbigfont(char * fontname, byte is_freetype, char * relativeto) {
   }
   
   ag_font_onload = 1;
+  int sz = (is_freetype > 0) ? (is_freetype + 1) : 15;
+  char * base = (relativeto != NULL) ? relativeto : (char *) AROMA_DIR "/";
   byte r = 0;
-  
-  if ((is_freetype != 0) && (relativeto != NULL)) {
-    AG_BIG_FONT_FT = 0;
-    r = aft_load(fontname, is_freetype + 1, 1, relativeto);
-    
-    if (r) {
-      AG_BIG_FONT_FT = 1;
-    }
+  if (fontname != NULL && fontname[0] != '\0') {
+    r = aft_load(fontname, sz, 1, base);
   }
-  else {
-    apng_closefont(&AG_BIG_FONT);
-    r = apng_loadfont(&AG_BIG_FONT, fontname);
-    
-    if (r) {
-      AG_BIG_FONT_FT = 0;
-    }
+  if (!r) {
+    r = aft_load("ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf", sz, 1, (char *) AROMA_DIR "/");
   }
   
   ag_font_onload = 0;
   return r;
 }
-//-- Load Big Font
+//-- Load Fixed Font
 byte ag_loadfixedfont(char * fontname, byte is_freetype, char * relativeto) {
   while (ag_oncopybusy) {
     usleep(50);
@@ -2513,8 +2374,7 @@ byte ag_loadfixedfont(char * fontname, byte is_freetype, char * relativeto) {
   return r;
 }
 void ag_closefonts() {
-  apng_closefont(&AG_BIG_FONT);
-  apng_closefont(&AG_SMALL_FONT);
+  /* FreeType faces are released cleanly in aft_close() */
 }
 
 //-- Draw Character
@@ -2527,30 +2387,7 @@ byte ag_drawchar_ex(CANVAS * _b, int x, int y, int c, color cl, byte isbig, byte
     _b = &ag_c;
   }
   
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    return aft_drawfont(_b, isbig, c, x, y, cl, underline, bold, italic, 1);
-  }
-  
-  int yy, xx;
-  y++;
-  int cd = ((int) c) - 32;
-  
-  if (cd < 0) {
-    return 0;
-  }
-  
-  if (cd == 137) {
-    cd = 95;
-  }
-  
-  if (cd > 95) {
-    return 0;
-  }
-  
-  PNGFONTS * fnt = isbig ? &AG_BIG_FONT : &AG_SMALL_FONT;
-  return apng_drawfont(_b, fnt, cd, x, y, cl, underline, bold);
+  return aft_drawfont(_b, isbig, c, x, y, cl, underline, bold, italic, 1);
 }
 byte ag_drawchar(CANVAS * _b, int x, int y, int c, color cl, byte isbig) {
   return ag_drawchar_ex(_b, x, y, c, cl, isbig, 0, 0, 0);
@@ -2560,66 +2397,24 @@ byte ag_fontwidth(int c, byte isbig) {
   if (!ag_fontready(isbig)) {
     return 0;
   }
-  
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    return aft_fontwidth(c, isbig);
-  }
-  
-  PNGFONTS * fnt = isbig ? &AG_BIG_FONT : &AG_SMALL_FONT;
-  int cd = ((int) c) - 32;
-  
-  if (cd < 0) {
-    return 0;
-  }
-  
-  if (cd == 137) {
-    cd = 95;
-  }
-  
-  if (cd > 95) {
-    return 0;
-  }
-  
-  return fnt->fw[cd];
+  return aft_fontwidth(c, isbig);
 }
 int ag_fontwidth_kerning(int c, int p, byte isbig) {
   if (!ag_fontready(isbig)) {
     return 0;
   }
-  
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    return aft_fontwidth(c, isbig) + aft_kern(c, p, isbig);
-  }
-  
-  return ag_fontwidth(c, isbig);
+  return aft_fontwidth(c, isbig) + aft_kern(c, p, isbig);
 }
 byte ag_isfreetype(byte isbig) {
-  return (isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT);
+  (void) isbig;
+  return 1;
 }
 int ag_tabwidth(int x, byte isbig) {
   if (!ag_fontready(isbig)) {
     return 0;
   }
-  
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    int spacesz = aft_spacewidth(isbig) * 8;
-    return (spacesz - (x % spacesz));
-  }
-  
-  PNGFONTS * fnt = isbig ? &AG_BIG_FONT : &AG_SMALL_FONT;
-  
-  if (!fnt->loaded) {
-    return 0;
-  }
-  
-  int spacesz = fnt->fw[0] * 8;
-  return (spacesz - (x % spacesz));
+  int spacesz = aft_spacewidth(isbig) * 8;
+  return (spacesz > 0) ? (spacesz - (x % spacesz)) : 0;
 }
 
 //-- Colorset
@@ -2881,7 +2676,6 @@ int ag_txtwidth(const char * ss, byte isbig) {
   int off;
   int move = 0;
   int p = 0;
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
   char * sams   = alang_ams(ss);
   const char * s = sams;
   
@@ -2911,15 +2705,7 @@ int ag_fontheight(byte isbig) {
   if (!ag_fontready(isbig)) {
     return 0;
   }
-  
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  
-  if (isfreetype) {
-    return aft_fontheight(isbig);
-  }
-  
-  PNGFONTS * fnt = isbig ? &AG_BIG_FONT : &AG_SMALL_FONT;
-  return fnt->fh;
+  return aft_fontheight(isbig);
 }
 //-- Draw Text
 byte ag_text(CANVAS * _b, int maxwidth, int x, int y, const char * s, color cl_def, byte isbig) {
@@ -2959,8 +2745,7 @@ int ag_txt_getline(const char * s, int maxwidth_ori, byte isbig, byte * ischange
   int  w = 0; //-- Current Width
   int  p = -1; //-- Previous Space Pos
   int  maxwidth = maxwidth_ori - indent[0];
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
-  int  indentsz = (ag_fontwidth(' ', isbig) * 2) + ag_bulletwidth(isbig); // +ag_fontwidth(isfreetype?0x2022:0xa9,isbig);
+  int  indentsz = (ag_fontwidth(' ', isbig) * 2) + ag_bulletwidth(isbig);
   byte fns = 0; //-- No Space Exists
   int  move = 0;
   int  pc = 0;
@@ -3281,7 +3066,6 @@ byte ag_text_exl(CANVAS * _b, int maxwidth, int x, int y, const char * ss, color
     maxwidth = fheight * 2;
   }
   
-  byte isfreetype = isbig ? AG_BIG_FONT_FT : AG_SMALL_FONT_FT;
   char * sams   = alang_ams(ss);
   const char * s = sams;
   char tb[8];         //-- Escape Data

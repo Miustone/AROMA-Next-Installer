@@ -1,0 +1,37 @@
+color.winbg           = #111318
+color.winbg_g         = #111318
+color.winfg           = #E8ECF4
+color.winfg_gray      = #9099AD
+color.dialogbg        = #1B1E26
+color.dialogbg_g      = #1B1E26
+color.dialogfg        = #E8ECF4
+color.textbg          = #111318
+color.textfg          = #E8ECF4
+color.textfg_gray     = #9099AD
+color.controlbg       = #242936
+color.controlbg_g     = #242936
+color.controlfg       = #E8ECF4
+color.selectbg        = #3B82F6
+color.selectbg_g      = #2563EB
+color.selectfg        = #FFFFFF
+color.titlebg         = #111318
+color.titlebg_g       = #111318
+color.titlefg         = #F4F7FC
+color.dlgtitlebg      = #1F232D
+color.dlgtitlebg_g    = #1F232D
+color.dlgtitlefg      = #FFFFFF
+color.scrollbar       = #60A5FA
+color.navbg           = #111318
+color.navbg_g         = #111318
+color.border          = #32394A
+color.border_g        = #32394A
+color.progressglow    = #60A5FA
+
+config.roundsize             = 5
+config.button_roundsize      = 5
+config.window_roundsize      = 0
+config.transition_frame      = 5
+
+info.themename        = dark
+info.description      = Material Dark Carbon Surfaces & Pixel Blue Accent
+info.author           = Miustone

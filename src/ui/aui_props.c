@@ -271,30 +271,12 @@ Value * AROMA_FONT(const char * name, State * state, int argc, Expr * argv[]) {
   ag_setbusy();
   //-- Get Arguments
   _INITARGS();
-  /*
-  char zpath[256];
-  if (strcmp(name,"fontresload")==0)
-    snprintf(zpath,256,"%s/",AROMA_DIR);
-  else
-    snprintf(zpath,256,"%s","");
-  
-  int size = atoi(args[2]);
-  if (args[0][0]=='0'){
-    request_font_change(0,size,zpath);
-    if (!ag_loadsmallfont(args[1], size, zpath))
-      ag_loadsmallfont("fonts/small",0,NULL);
-  }
-  else{
-    if (!ag_loadbigfont(args[1], size, zpath))
-      ag_loadbigfont("fonts/big",0,NULL);
-  }
-  */
   int size = atoi(args[2]);
   byte isbig = (args[0][0] == '0') ? 0 : 1;
   byte isres = (strcmp(name, "fontresload") == 0) ? 1 : 0;
   if (aroma_has_user_font) {
     char spec[256];
-    snprintf(spec, sizeof(spec), "ttf/%s;ttf/DroidSansFallback.ttf;", aroma_user_font_file);
+    snprintf(spec, sizeof(spec), "ttf/%s;ttf/Roboto-Regular.ttf;", aroma_user_font_file);
     request_font_change(isbig, size, spec, 1);
   }
   else {

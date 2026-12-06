@@ -1,0 +1,37 @@
+color.winbg           = #000000
+color.winbg_g         = #000000
+color.winfg           = #FFFFFF
+color.winfg_gray      = #D4D4D4
+color.dialogbg        = #000000
+color.dialogbg_g      = #000000
+color.dialogfg        = #FFFFFF
+color.textbg          = #000000
+color.textfg          = #FFFFFF
+color.textfg_gray     = #D4D4D4
+color.controlbg       = #121212
+color.controlbg_g     = #121212
+color.controlfg       = #FFFFFF
+color.selectbg        = #FFE600
+color.selectbg_g      = #E6CF00
+color.selectfg        = #000000
+color.titlebg         = #000000
+color.titlebg_g       = #000000
+color.titlefg         = #FFFFFF
+color.dlgtitlebg      = #000000
+color.dlgtitlebg_g    = #000000
+color.dlgtitlefg      = #FFFFFF
+color.scrollbar       = #FFE600
+color.navbg           = #000000
+color.navbg_g         = #000000
+color.border          = #FFFFFF
+color.border_g        = #FFFFFF
+color.progressglow    = #FFE600
+
+config.roundsize             = 4
+config.button_roundsize      = 4
+config.window_roundsize      = 0
+config.transition_frame      = 5
+
+info.themename        = highcontrast
+info.description      = WCAG AAA High-Contrast Accessibility Theme
+info.author           = Miustone

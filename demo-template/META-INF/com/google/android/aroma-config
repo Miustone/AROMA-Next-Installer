@@ -10,7 +10,7 @@
 ###
 
 ini_set("rom_name",    "AROMA-Next Demo");
-ini_set("rom_version", "26.12-RC5");
+ini_set("rom_version", "26.12-RC6");
 ini_set("rom_author",  "Miustone");
 ini_set("rom_device",  "Universal arm64/arm32");
 ini_set("rom_date",    "2026");
@@ -27,9 +27,9 @@ anisplash(
     "splash/a6", 30
 );
 
-#-- Default Font (Google Sans) & Modern AMOLED Theme (native Monochrome White accent)
-fontresload("0", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;ttf/DroidSansFallback.ttf;", "12");
-fontresload("1", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;ttf/DroidSansFallback.ttf;", "14");
+#-- Default Font (Google Sans) & Modern AMOLED Theme
+fontresload("0", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;", "12");
+fontresload("1", "ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf;", "14");
 theme("amoled");
 
 #-- Step 1: Welcome Showcase
@@ -210,7 +210,7 @@ sound("done");
 ini_set("text_next", "Finish");
 viewbox(
     "Demo Complete",
-    "You have completed the <b>AROMA-Next-Installer V26.12 RC1</b> Full Feature Showcase!\n\n" +
+    "You have completed the <b>AROMA-Next-Installer</b> Full Feature Showcase!\n\n" +
     "Press <b>Finish</b> to return to Recovery.",
     "@confirm"
 );

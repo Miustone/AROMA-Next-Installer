@@ -4,14 +4,11 @@
 #include "aroma_controls_internal.h"
 
 static const char * aw_theme_display_name(const char * id) {
-  if (!id || id[0] == '\0' || strcmp(id, "generic") == 0) return "Generic";
-  if (strcmp(id, "amoled") == 0)      return "AMOLED Modern";
-  if (strcmp(id, "blacknwhite") == 0) return "Black & White";
-  if (strcmp(id, "ics") == 0)         return "ICS Theme";
-  if (strcmp(id, "miui4") == 0)       return "MIUI 4 Theme";
-  if (strcmp(id, "miui") == 0)        return "MIUI Theme";
-  if (strcmp(id, "touchwiz") == 0)    return "TouchWiz";
-  if (strcmp(id, "franzyroy") == 0)   return "Franzyroy";
+  if (!id || id[0] == '\0' || strcmp(id, "amoled") == 0) return "AMOLED Modern";
+  if (strcmp(id, "dark") == 0)         return "Material Dark";
+  if (strcmp(id, "light") == 0)        return "Material Light";
+  if (strcmp(id, "highcontrast") == 0) return "High-Contrast";
+  if (strcmp(id, "nord") == 0)         return "Nord Slate";
   return id;
 }
 
@@ -53,7 +50,9 @@ void aw_about_dialog(AWINDOWP parent) {
   char unchkmsg[2048];
   char slot[16] = {0};
   aui_get_slot_suffix(slot, sizeof(slot));
-  const char * backend_str = (ag_backend() == 2) ? "DRM/KMS" : ((ag_backend() == 1) ? "fbdev" : "Headless");
+  const char * backend_str = (ag_backend() == 3) ? "Android SurfaceControl (GPU)"
+                           : ((ag_backend() == 2) ? "DRM/KMS"
+                           : ((ag_backend() == 1) ? "fbdev" : "Headless"));
 
   snprintf(unchkmsg, sizeof(unchkmsg),
            "<b>%s %s</b>\n"
@@ -284,14 +283,11 @@ static byte aw_theme_dialog(AWINDOWP parent) {
     const char * title;
     const char * desc;
   } known_themes[] = {
-    { "amoled",      "AMOLED Modern", "Pure OLED Black & Material 3 You Surfaces" },
-    { "blacknwhite", "Black & White", "High-Contrast Monochrome by Miustone" },
-    { "ics",         "ICS Theme",     "Ice Cream Sandwich by DemonWav & amarullz" },
-    { "miui4",       "MIUI 4 Theme",  "MIUI 4/ICS by amarullz & Lennox" },
-    { "miui",        "MIUI Theme",    "Classic MIUI by mickey-r & amarullz" },
-    { "touchwiz",    "TouchWiz",      "TouchWiz by titanic_fanatic" },
-    { "franzyroy",   "Franzyroy",     "Franzyroy by franzyroy" },
-    { "",            "Generic",       "Unthemed Classic AROMA" }
+    { "amoled",       "AMOLED Modern",  "Pure OLED Black & Material 3 Surfaces" },
+    { "dark",         "Material Dark",  "Deep Carbon Slate & Pixel Blue Accent" },
+    { "light",        "Material Light", "Clean Daylight Surface & Crisp Dark Ink" },
+    { "highcontrast", "High-Contrast",  "WCAG AAA Accessibility (Black, White & Yellow)" },
+    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" }
   };
 
   const char * avail_ids[10];

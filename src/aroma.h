@@ -219,21 +219,6 @@ typedef struct {
 
 
 //
-// AROMA PNG Font Canvas Structure
-//
-typedef struct {
-  byte    loaded;    // Font is Loaded
-  int     fx[96];    // Font X Positions
-  byte    fw[96];    // Font Width
-  byte    fh;        // Font Height
-  int     w;         // Png Width
-  int     h;         // Png Height
-  int     s;         // Buffer Size
-  byte    c;         // Channels
-  byte  * d;         // Fonts Alpha Channel
-} PNGFONTS;
-
-//
 // AROMA ZIP Memory Structure
 //
 typedef struct {
@@ -606,15 +591,8 @@ byte    aft_load(const char * source_name, int size, byte isbig, char * relative
 // byte    aft_drawfont(CANVAS * _b, byte isbig, int fpos, int xpos, int ypos, color cl,byte underline,byte bold);
 byte aft_drawfont(CANVAS * _b, byte isbig, int fpos, int xpos, int ypos, color cl, byte underline, byte bold, byte italic, byte lcd);
 // byte    aft_loadfont(char * zpath, byte size, byte isbig);
-//
-// AROMA PNG Font Functions
-//
-byte      apng_loadfont(PNGFONTS * pngfont, const char * imgname);      // Load PNG Font From Zip Item
-void      apng_closefont(PNGFONTS * p);                                 // Release PNG Font Memory
-byte      apng_drawfont(CANVAS * _b, PNGFONTS * p, byte fpos,           // Draw PNG Font Into Canvas
-                        int xpos, int ypos, color cl, byte underline, byte bold);
-byte      apng_draw_ex(CANVAS * _b, PNGCANVAS * p, int xpos,            // Draw PNG Font Into Canvas
-                       int ypos, int sxpos, int sypos, int sw, int sh);            // With Extra Arguments
+byte      apng_draw_ex(CANVAS * _b, PNGCANVAS * p, int xpos,            // Draw PNG Into Canvas
+                       int ypos, int sxpos, int sypos, int sw, int sh); // With Extra Arguments
 
 //
 // AROMA Graphic Function
@@ -711,10 +689,6 @@ byte ag_draw_opa(
   byte alpha,
   byte withdest
 );
-void ag_dither(byte * qe, int qp, int qx, int dthx, int dthy, int dthw, int dthh, byte r, byte g, byte b);
-color ag_dodither(int x, int y, dword col);
-color ag_dodither_rgb(int x, int y, byte sr, byte sg, byte sb);
-
 void ag_mark_dirty(CANVAS * c, int x, int y, int w, int h);
 void ag_mark_dirty_all(CANVAS * c);
 void ag_clear_dirty(CANVAS * c);
@@ -1074,7 +1048,7 @@ int acmenu_getscroll(ACONTROLP ctl);
 void acmenu_setscroll(ACONTROLP ctl, int y);
 void acmenu_set_m3_colors(ACONTROLP ctl, color bg, color card);
 void acmenu_set_active_index(ACONTROLP ctl, int idx);
-#define aui_is_m3() (strcmp(acfg()->themename, "amoled") == 0)
+#define aui_is_m3() 1
 
 /* CHECKBOX + OPTIONBOX HYBRID */
 ACONTROLP acchkopt(

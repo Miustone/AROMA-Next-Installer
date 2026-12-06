@@ -1,0 +1,37 @@
+color.winbg           = #F4F6FA
+color.winbg_g         = #F4F6FA
+color.winfg           = #141821
+color.winfg_gray      = #5A6275
+color.dialogbg        = #FFFFFF
+color.dialogbg_g      = #FFFFFF
+color.dialogfg        = #141821
+color.textbg          = #F4F6FA
+color.textfg          = #141821
+color.textfg_gray     = #5A6275
+color.controlbg       = #E6EAF2
+color.controlbg_g     = #E6EAF2
+color.controlfg       = #141821
+color.selectbg        = #2563EB
+color.selectbg_g      = #1D4ED8
+color.selectfg        = #FFFFFF
+color.titlebg         = #F4F6FA
+color.titlebg_g       = #F4F6FA
+color.titlefg         = #11141C
+color.dlgtitlebg      = #EEF1F7
+color.dlgtitlebg_g    = #EEF1F7
+color.dlgtitlefg      = #11141C
+color.scrollbar       = #2563EB
+color.navbg           = #F4F6FA
+color.navbg_g         = #F4F6FA
+color.border          = #C9D1E0
+color.border_g        = #C9D1E0
+color.progressglow    = #3B82F6
+
+config.roundsize             = 5
+config.button_roundsize      = 5
+config.window_roundsize      = 0
+config.transition_frame      = 5
+
+info.themename        = light
+info.description      = Clean Material Daylight Theme
+info.author           = Miustone

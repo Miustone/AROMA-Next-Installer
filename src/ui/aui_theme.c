@@ -222,12 +222,12 @@ void apply_font_change_request(byte big) {
     
     if (!big) {
       if (!ag_loadsmallfont(g->fonts, g->size, zpath)) {
-        ag_loadsmallfont("fonts/small", 0, NULL);
+        ag_loadsmallfont("ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf", 12, AROMA_DIR "/");
       }
     }
     else {
       if (!ag_loadbigfont(g->fonts, g->size, zpath)) {
-        ag_loadbigfont("fonts/big", 0, NULL);
+        ag_loadbigfont("ttf/GoogleSans-Regular.ttf;ttf/Roboto-Regular.ttf", 14, AROMA_DIR "/");
       }
     }
   }
@@ -540,7 +540,7 @@ void aui_set_user_font_nosave(const char * id, const char * ttf_file) {
   snprintf(aroma_user_font, sizeof(aroma_user_font), "%s", id);
   snprintf(aroma_user_font_file, sizeof(aroma_user_font_file), "%s", ttf_file);
   char spec[256];
-  snprintf(spec, sizeof(spec), "ttf/%s;ttf/DroidSansFallback.ttf;", ttf_file);
+  snprintf(spec, sizeof(spec), "ttf/%s;ttf/Roboto-Regular.ttf;", ttf_file);
   int sm_sz = (af_req_small.size > 0) ? af_req_small.size : 12;
   int bg_sz = (af_req_big.size > 0) ? af_req_big.size : 14;
   request_font_change(0, sm_sz, spec, 1);
@@ -578,13 +578,25 @@ void aui_sync_theme_and_font(void) {
   }
 }
 
-byte aui_theme_exists(const char * id) {
+static const char * aui_normalize_theme_id(const char * id) {
   if (id == NULL || id[0] == '\0' || strcmp(id, "generic") == 0) {
-    return 1;
+    return "amoled";
   }
+  /* Seamless backwards compatibility for legacy 2012 Edify scripts */
+  if (strcmp(id, "blacknwhite") == 0) return "highcontrast";
+  if (strcmp(id, "miui4") == 0)       return "light";
+  if (strcmp(id, "ics") == 0 || strcmp(id, "miui") == 0 ||
+      strcmp(id, "touchwiz") == 0 || strcmp(id, "franzyroy") == 0) {
+    return "dark";
+  }
+  return id;
+}
+
+byte aui_theme_exists(const char * id) {
+  const char * norm = aui_normalize_theme_id(id);
   char prop_path[256];
   AZMEM mem;
-  snprintf(prop_path, sizeof(prop_path), "%s/themes/%s/theme.prop", AROMA_DIR, id);
+  snprintf(prop_path, sizeof(prop_path), "%s/themes/%s/theme.prop", AROMA_DIR, norm);
   if (az_readmem(&mem, prop_path, 0)) {
     free(mem.data);
     return 1;
@@ -593,14 +605,10 @@ byte aui_theme_exists(const char * id) {
 }
 
 void aui_set_user_theme_nosave(const char * id) {
+  const char * norm = aui_normalize_theme_id(id);
   aroma_has_user_theme = 1;
-  snprintf(aroma_user_theme, sizeof(aroma_user_theme), "%s", (id != NULL) ? id : "");
+  snprintf(aroma_user_theme, sizeof(aroma_user_theme), "%s", norm);
   snprintf(aroma_theme_request, sizeof(aroma_theme_request), "%s", aroma_user_theme);
-  /* Reset live accent override when switching to a classic theme so its authentic 9-patch & palette stay 100% intact */
-  if (strcmp(aroma_user_theme, "amoled") != 0) {
-    snprintf(aroma_user_accent, sizeof(aroma_user_accent), "default");
-    aroma_accent_dirty = 1;
-  }
   aroma_theme_new_request = 1;
   aui_isbgredraw = 1;
 }
@@ -610,11 +618,11 @@ void aui_set_user_theme(const char * id) {
   ani_settings_save();
 }
 byte aroma_theme_update() {
-  //-- Parse The Prop
+  const char * req_id = aui_normalize_theme_id(aroma_theme_request);
   char themename[256];
-  snprintf(themename, 256, "%s/themes/%s/theme.prop", AROMA_DIR, aroma_theme_request);
+  snprintf(themename, 256, "%s/themes/%s/theme.prop", AROMA_DIR, req_id);
   
-  if (!aroma_accent_dirty && strcmp(aroma_theme_request, acfg()->themename) == 0) {
+  if (!aroma_accent_dirty && strcmp(req_id, acfg()->themename) == 0) {
     /* Not Changed */
     aroma_theme_new_request = 0;
     return 0;
@@ -626,15 +634,13 @@ byte aroma_theme_update() {
   /* Reset Theme */
   acfg_init_ex(1);
   
-  /* Return If Generic */
-  if ((strcmp(aroma_theme_request, "") == 0) || (strcmp(aroma_theme_request, "generic") == 0)) {
-    snprintf(acfg()->themename, 64, "");
-    aui_apply_accent_colors();
-    return 1;
-  }
-  
   /* Read Theme Prop */
   char * propstr = aui_readfromzip(themename);
+  if (!propstr && strcmp(req_id, "amoled") != 0) {
+    req_id = "amoled";
+    snprintf(themename, 256, "%s/themes/amoled/theme.prop", AROMA_DIR);
+    propstr = aui_readfromzip(themename);
+  }
   
   if (propstr) {
     int i = 0;
@@ -645,7 +651,7 @@ byte aroma_theme_update() {
       
       if (val != NULL) {
         if (strcmp(val, "") != 0) {
-          snprintf(themename, 256, "themes/%s/%s", aroma_theme_request, val);
+          snprintf(themename, 256, "themes/%s/%s", req_id, val);
           atheme_create(key, themename);
         }
         
@@ -686,10 +692,10 @@ byte aroma_theme_update() {
     aui_setthemeconfig(propstr, "config.window_roundsize",  &acfg()->winroundsz);
     aui_setthemeconfig(propstr, "config.transition_frame",  &acfg()->fadeframes);
     free(propstr);
-    snprintf(acfg()->themename, 64, "%s", aroma_theme_request);
+    snprintf(acfg()->themename, 64, "%s", req_id);
   }
   else {
-    snprintf(acfg()->themename, 64, "");
+    snprintf(acfg()->themename, 64, "amoled");
   }
 
   aui_apply_accent_colors();
@@ -728,7 +734,7 @@ void aui_redraw() {
   int elmP  = agdp() * 2;
   int capH  = ag_fontheight(1) + (elmP * 2);
   aui_minY  = sbH + capH;
-  ag_rect(&aui_bg, 0, 0, agw(), agh(), AG_COLOR_BLACK);
+  ag_rect(&aui_bg, 0, 0, agw(), agh(), acfg()->winbg);
   
   //-- Background
   if (!atheme_id_draw(0, &aui_bg, 0, 0, agw(), agh())) {

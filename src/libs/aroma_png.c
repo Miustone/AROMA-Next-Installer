@@ -257,21 +257,12 @@ byte apng_draw_ex(CANVAS * _b, PNGCANVAS * p, int xpos, int ypos, int sxpos, int
     return 0;
   }
   
-  //-- Quantizer Error Dithering Data Termporary
-  int    qz  = sw * 6; // p->s * 3;
-  byte * qe  = malloc(qz);
-  memset(qe, 0, qz);
-  //-- Drawing
+  //-- Drawing (Native 32-bit ARGB8888, zero 16-bit dithering)
   int x, y;
   
   for (y = sypos; (y < sypos + sh) && (y < p->h) && ((y - sypos) + ypos < _b->h); y++) {
-    int qy = (y - sypos) % 2;
-    int qp = qy ? 0 : 1;
-    memset(qe + (qp * sw * 3), 0, sw * 3);
-    
     for (x = sxpos; (x < sxpos + sw) && (x < p->w) && ((x - sxpos) + xpos < _b->w); x++) {
       int sx = y * p->w + x;
-      int qx = ((qy * sw) + (x - sxpos)) * 3;
       byte dr, dg, db;
       
       //-- Get Destination Color
@@ -308,271 +299,10 @@ byte apng_draw_ex(CANVAS * _b, PNGCANVAS * p, int xpos, int ypos, int sxpos, int
         }
       }
       
-      //-- Dithering
-      /*
-      byte old_r = (byte) min(((int) dr) + ((int) qe[qx]),  255);
-      byte old_g = (byte) min(((int) dg) + ((int) qe[qx+1]),255);
-      byte old_b = (byte) min(((int) db) + ((int) qe[qx+2]),255);
-      byte new_r = ag_close_r(old_r);
-      byte new_g = ag_close_g(old_g);
-      byte new_b = ag_close_b(old_b);
-      byte err_r = old_r - new_r;
-      byte err_g = old_g - new_g;
-      byte err_b = old_b - new_b;
-      ag_dither(qe,qp,qx,x-sxpos,y-sypos,sw,sh,err_r,err_g,err_b);
-      */
-      /*byte dither_xy= (dither_y * 8) + (xx % 8);
-      byte new_r = ag_close_r(min(ag_r32(curpix) + dither_tresshold_r[dither_xy], 255));
-      byte new_g = ag_close_g(min(ag_g32(curpix) + dither_tresshold_g[dither_xy], 255));
-      byte new_b = ag_close_b(min(ag_b32(curpix) + dither_tresshold_b[dither_xy], 255));
-      
-       ag_setpixel(_b,(x-sxpos)+xpos,(y-sypos)+ypos, ag_rgb(new_r,new_g,new_b));
-       */
-      ag_setpixel(_b, (x - sxpos) + xpos, (y - sypos) + ypos, ag_dodither_rgb(x, y, dr, dg, db));
+      ag_setpixel(_b, (x - sxpos) + xpos, (y - sypos) + ypos, ag_rgb(dr, dg, db));
     }
   }
   
-  //printf("PNGDRAW: %ix%i on %ix%i\n",p->w,p->h,xpos,ypos);
-  //LOGI("PNGDRAW: %ix%i on %ix%i\n",p->w,p->h,xpos,ypos);
-  free(qe);
-  return 1;
-}
-
-//-- LOAD PNG FONTS FROM ZIP
-byte apng_loadfont(PNGFONTS * pngfont, const char * imgname) {
-  png_structp png_ptr   = NULL;
-  png_infop info_ptr    = NULL;
-  byte result           = 0;
-  byte header[8];
-  //-- LOAD DATA FROM ZIP
-  char zpath[256];
-  snprintf(zpath, sizeof(zpath) - 1, "%s/%s.png", AROMA_DIR, imgname);
-  AZMEM data_png;
-  printf("Loading PNG : %s\n", zpath);
-  
-  if (!az_readmem(&data_png, zpath, 1)) {
-    return 0;
-  }
-  
-  printf("Loading PNG : %s OK\n", zpath);
-  //-- CREATE PNG ARGUMENT
-  APNG_DATA          apng_data;
-  apng_data.data   = data_png.data;
-  apng_data.pos    = 0;
-  apng_data.len    = data_png.sz;
-  //-- HEADER
-  memcpy(header, apng_data.data, sizeof(header));
-  apng_data.pos += sizeof(header);
-  
-  //-- COMPARE
-  if (png_sig_cmp(header, 0, sizeof(header))) {
-    goto exit;
-  }
-  
-  //-- CREATE READ STRUCTURE
-  png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-  
-  if (!png_ptr) {
-    goto exit;
-  }
-  
-  //-- CREATE INFO STRUCTURE
-  info_ptr = png_create_info_struct(png_ptr);
-  
-  if (!info_ptr) {
-    goto exit;
-  }
-  
-  //-- JMP
-  if (setjmp(png_jmpbuf(png_ptr))) {
-    goto exit;
-  }
-  
-  //-- SET FUNCTION
-  png_set_read_fn(png_ptr, &apng_data, apng_readfn);
-  png_set_sig_bytes(png_ptr, sizeof(header));
-  png_read_info(png_ptr, info_ptr);
-  
-  //-- Check Color Mode
-  png_uint_32 img_w = png_get_image_width(png_ptr, info_ptr);
-  png_uint_32 img_h = png_get_image_height(png_ptr, info_ptr);
-  int bit_depth     = png_get_bit_depth(png_ptr, info_ptr);
-  int color_type    = png_get_color_type(png_ptr, info_ptr);
-  int channels      = png_get_channels(png_ptr, info_ptr);
-  
-  if (!(bit_depth == 8 && (channels == 4 && color_type == PNG_COLOR_TYPE_RGBA))) {
-    LOGE("PNG FONT(%s): Not Supported. Only 8 Bit Depth with 4 Channel.\n", zpath);
-    goto exit;
-  }
-  
-  LOGI("PNG(%s): %ux%ux%i\n", zpath, (unsigned)img_w, (unsigned)img_h, channels);
-  //-- Initializing Canvas
-  pngfont->w    = (int) img_w;
-  pngfont->h    = (int) img_h;
-  pngfont->c    = (byte) channels;
-  pngfont->fh   = pngfont->h - 1;
-  pngfont->s    = pngfont->w * pngfont->fh;
-  pngfont->d    = malloc(pngfont->s);
-  //-- READ ROWS
-  int row_sz          = (int) png_get_rowbytes(png_ptr, info_ptr);
-  png_bytep row_data  = (png_bytep) malloc(row_sz);
-  int y;
-  int f_x   = 0;
-  int f_w   = 0;
-  int f_p   = 0;
-  
-  for (y = 0; y < pngfont->h; ++y) {
-    int x;
-    png_read_row(png_ptr, row_data, NULL);
-    
-    for (x = 0; x < pngfont->w; x++) {
-      //-- Get Row Data
-      int sx        = x * pngfont->c;
-      byte alphaval = row_data[sx + 3];
-      
-      if (y == 0) {
-        if (alphaval == 255) {
-          if (f_p < 96) {
-            pngfont->fx[f_p] = x;
-            pngfont->fw[f_p] = min(pngfont->w - x, 255);
-            
-            if (f_p > 0) {
-              pngfont->fw[f_p - 1] = min(x - pngfont->fx[f_p - 1], 255);
-              //LOGI("Font(%i): x = %i - w = %i\n",f_p-1,pngfont->fx[f_p-1],pngfont->fw[f_p-1]);
-            }
-            
-            f_p++;
-          }
-        }
-      }
-      else {
-        int dx        = (y - 1) * pngfont->w + x;
-        pngfont->d[dx] = alphaval;
-      }
-    }
-  }
-  
-  free(row_data);
-  result = 1;
-  pngfont->loaded = 1;
-exit:
-  png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-  free(data_png.data);
-  return result;
-}
-//-- CLOSE
-void apng_closefont(PNGFONTS * p) {
-  if (p->d != NULL) {
-    free(p->d);
-  }
-  
-  p->d = NULL;
-  p->loaded = 0;
-}
-
-//-- DRAW PNG FONT INTO CANVAS
-byte apng_drawfont(CANVAS * _b, PNGFONTS * p, byte fpos, int xpos, int ypos, color cl, byte underline, byte bold) {
-  if (_b == NULL) {
-    _b = agc();
-  }
-  
-  if (p == NULL) {
-    return 0;
-  }
-  
-  if (p->loaded == 0) {
-    return 0;
-  }
-  
-  if (fpos > 95) {
-    return 0;
-  }
-  
-  //-- Quantizer Error Dithering Data Termporary
-  byte   fw  = p->fw[fpos];
-  int    fx  = p->fx[fpos];
-  int    fh  = p->fh;
-  int    qz  = (fh * fw) * 3;
-  byte * qe  = malloc(qz);
-  memset(qe, 0, qz);
-  //-- Drawing
-  int x, y;
-  
-  for (y = 0; (y < p->fh) && (y + ypos < _b->h); y++) {
-    for (x = 0; (x < fw) && (x + xpos < _b->w); x++) {
-      int sx = y * p->w + x + fx;
-      int qx = (y * fw + x) * 3;
-      byte a = p->d[sx];
-      //-- Save Colors
-      byte dr = ag_r(cl);
-      byte dg = ag_g(cl);
-      byte db = ag_b(cl);
-      
-      //-- Get Font Alpha
-      if (a == 0) {
-        //continue;
-        color * dstp = agxy(_b, x + xpos, y + ypos);
-        
-        if (dstp == NULL) {
-          continue;
-        }
-        
-        color dcolor = dstp[0]; //-- Destination Color
-        dr = ag_r(dcolor);
-        dg = ag_g(dcolor);
-        db = ag_b(dcolor);
-      }
-      else if (a != 255) {
-        //-- WITH ALPHA CHANNEL
-        color * dstp = agxy(_b, x + xpos, y + ypos);
-        
-        if (dstp == NULL) {
-          continue;
-        }
-        
-        color dcolor = dstp[0]; //-- Destination Color
-        byte  ralpha = 255 - a;
-        dr = (byte) (((((int) ag_r(dcolor)) * ralpha) + (((int) dr) * a)) >> 8);
-        dg = (byte) (((((int) ag_g(dcolor)) * ralpha) + (((int) dg) * a)) >> 8);
-        db = (byte) (((((int) ag_b(dcolor)) * ralpha) + (((int) db) * a)) >> 8);
-      }
-      
-      //-- Dithering
-      /*
-      byte old_r = (byte) min(((int) dr) + ((int) qe[qx]),  255);
-      byte old_g = (byte) min(((int) dg) + ((int) qe[qx+1]),255);
-      byte old_b = (byte) min(((int) db) + ((int) qe[qx+2]),255);
-      byte new_r = ag_close_r(old_r);
-      byte new_g = ag_close_g(old_g);
-      byte new_b = ag_close_b(old_b);
-      byte err_r = old_r - new_r;
-      byte err_g = old_g - new_g;
-      byte err_b = old_b - new_b;
-      
-      ag_dither(qe,y+1,qx,x,y,fw,fh,err_r,err_g,err_b);
-      ag_setpixel(_b,x+xpos,y+ypos,ag_rgb(new_r,new_g,new_b));
-      */
-      ag_setpixel(_b, x + xpos, y + ypos, ag_dodither_rgb(x, y, dr, dg, db));
-      
-      if (bold) {
-        int bx    = x + xpos;
-        int by    = y + ypos;
-        ag_subpixel(_b, bx - 1, by - 1, cl, a / 4);
-        ag_subpixel(_b, bx,  by - 1, cl, a / 2);
-        ag_subpixel(_b, bx + 1, by - 1, cl, a / 4);
-        ag_subpixel(_b, bx - 1, by, cl, a / 2);
-        ag_subpixel(_b, bx, by, cl, a);
-      }
-      
-      if (underline) {
-        if (y == (p->fh - 1)) {
-          ag_setpixel(_b, x + xpos, y + ypos, cl);
-        }
-      }
-    }
-  }
-  
-  free(qe);
   return 1;
 }
 
@@ -850,9 +580,7 @@ byte apng_stretch(CANVAS * _b, PNGCANVAS * p,
             db = (byte) (((((int) ag_b(dcolor)) * ralpha) + (((int) db) * falpha)) >> 8);
           }
           
-          ag_setpixel(_b, dx + x, dy + y,
-                      ag_dodither_rgb(x, y, dr, dg, db)
-                     );
+          ag_setpixel(_b, dx + x, dy + y, ag_rgb(dr, dg, db));
         }
       }
       
@@ -896,21 +624,12 @@ byte apng_stretch_(
     return 0;
   }
   
-  //-- Quantizer Error Dithering Data Termporary
-  int    ds  = dw * dh;
-  int    qz  = dw * 6;
-  byte * qe  = malloc(qz);
-  memset(qe, 0, qz);
   //-- Different Scale
   float xscale = ((float) sw) / ((float) dw);
   float yscale = ((float) sh) / ((float) dh);
   int x, y;
   
   for (y = 0; y < dh; y++) {
-    int qp = (y % 2);
-    int qn = qp ? 0 : 1;
-    memset(qe + (qn * dw * 3), 0, dw * 3);
-    
     for (x = 0; x < dw; x++) {
       int xpos = round(x * xscale);
       int ypos = round(y * yscale);
@@ -920,9 +639,6 @@ byte apng_stretch_(
         int   spos = ((ypos + sy) * p->w) + (xpos + sx);
         int   dpx  = x + dx;
         int   dpy  = y + dy;
-        //int   sx = y * p->w + x;
-        // int   qx = ((y * dw) + x) * 3;
-        int   qx = (qp * dw + x) * 3;
         
         //-- Get Destination Color
         if (p->c == 3) {
@@ -960,28 +676,11 @@ byte apng_stretch_(
           }
         }
         
-        //-- Dithering
-        /*
-        byte old_r = (byte) min(((int) dr) + ((int) qe[qx]),  255);
-        byte old_g = (byte) min(((int) dg) + ((int) qe[qx+1]),255);
-        byte old_b = (byte) min(((int) db) + ((int) qe[qx+2]),255);
-        byte new_r = ag_close_r(old_r);
-        byte new_g = ag_close_g(old_g);
-        byte new_b = ag_close_b(old_b);
-        byte err_r = old_r - new_r;
-        byte err_g = old_g - new_g;
-        byte err_b = old_b - new_b;
-        
-        //-- New Dithering
-        ag_dither(qe,qn,qx,x,y,dw,dh,err_r,err_g,err_b);
-        ag_setpixel(_b,dpx,dpy, ag_rgb(new_r,new_g,new_b));
-        */
-        ag_setpixel(_b, dpx, dpy, ag_dodither_rgb(x, y, dr, dg, db));
+        ag_setpixel(_b, dpx, dpy, ag_rgb(dr, dg, db));
       }
     }
   }
   
-  free(qe);
   return 1;
 }
 

@@ -1,0 +1,37 @@
+color.winbg           = #1E222A
+color.winbg_g         = #1E222A
+color.winfg           = #ECEFF4
+color.winfg_gray      = #9AA5B8
+color.dialogbg        = #272C36
+color.dialogbg_g      = #272C36
+color.dialogfg        = #ECEFF4
+color.textbg          = #1E222A
+color.textfg          = #ECEFF4
+color.textfg_gray     = #9AA5B8
+color.controlbg       = #313846
+color.controlbg_g     = #313846
+color.controlfg       = #ECEFF4
+color.selectbg        = #88C0D0
+color.selectbg_g      = #5E81AC
+color.selectfg        = #10141A
+color.titlebg         = #1E222A
+color.titlebg_g       = #1E222A
+color.titlefg         = #ECEFF4
+color.dlgtitlebg      = #2B313C
+color.dlgtitlebg_g    = #2B313C
+color.dlgtitlefg      = #ECEFF4
+color.scrollbar       = #88C0D0
+color.navbg           = #1E222A
+color.navbg_g         = #1E222A
+color.border          = #434C5E
+color.border_g        = #434C5E
+color.progressglow    = #88C0D0
+
+config.roundsize             = 5
+config.button_roundsize      = 5
+config.window_roundsize      = 0
+config.transition_frame      = 5
+
+info.themename        = nord
+info.description      = Polar Night Slate & Frost Cyan Accent
+info.author           = Miustone

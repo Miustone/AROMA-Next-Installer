@@ -22,7 +22,6 @@ void     aw_show_ex2(AWINDOWP win, byte anitype, int x, int pos, int w, int h, A
 void aw_clamp_sheet_layout(int item_cnt, int * topPad, int * pad, int * vpad, int * btnH, int * winH);
 void aw_draw_dialog_border(CANVAS * c, PNGCANVASP winp, int winX, int winY, int winW, int winH, int titH);
 void aw_help_dialog(AWINDOWP parent);
-byte aw_calibtools_(AWINDOWP parent);
 
 /* aroma_appearance_ui.c */
 void aw_draw_bottom_sheet_bg(CANVAS * cv, int winX, int winY, int winW, int winH);

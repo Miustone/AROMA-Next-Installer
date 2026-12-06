@@ -2543,14 +2543,11 @@ Value * AROMA_LIVE_APPEARANCE(const char * name, State * state, int argc, Expr *
   }
 
   static const struct { const char * id; const char * t; const char * d; } themes[] = {
-    { "amoled",      "AMOLED Modern", "Pure OLED Black & Material 3 You Surfaces" },
-    { "blacknwhite", "Black & White", "High-Contrast Monochrome by Miustone" },
-    { "ics",         "ICS Theme",     "Ice Cream Sandwich by DemonWav & amarullz" },
-    { "miui4",       "MIUI 4 Theme",  "MIUI 4/ICS by amarullz & Lennox" },
-    { "miui",        "MIUI Theme",    "Classic MIUI by mickey-r & amarullz" },
-    { "touchwiz",    "TouchWiz",      "TouchWiz by titanic_fanatic" },
-    { "franzyroy",   "Franzyroy",     "Franzyroy by franzyroy" },
-    { "",            "Generic",       "Unthemed Classic AROMA" }
+    { "amoled",       "AMOLED Modern",  "Pure OLED Black & Material 3 Surfaces" },
+    { "dark",         "Material Dark",  "Deep Carbon Slate & Pixel Blue Accent" },
+    { "light",        "Material Light", "Clean Daylight Surface & Crisp Dark Ink" },
+    { "highcontrast", "High-Contrast",  "WCAG AAA Accessibility (Black, White & Yellow)" },
+    { "nord",         "Nord Slate",     "Polar Night Slate & Frost Cyan Accent" }
   };
   static const struct { const char * id; const char * t; const char * d; } accents[] = {
     { "default", "Theme Default",    "Use the active theme's native highlight colors" },
