@@ -842,7 +842,7 @@ byte ani_preflight_guard_dialog(AWINDOWP parent, const char * title,
     ACONTROLP goBtn = acbutton(hWin, winX + pad + halfW + gap, by, inW - halfW - gap, btnH,
                                ani_get_dry_run() ? "Run Simulation" : "Continue", 0, 33);
 
-    aw_show_ex2(hWin, 5, 0, goBtn, winX, winY, winW, winH);
+    aw_show_ex(hWin, 5, 0, goBtn);
 
     int action = 0;
     byte loop = 1;
