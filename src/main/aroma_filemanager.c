@@ -221,10 +221,12 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
           else {
             snprintf(mtitle, sizeof(mtitle), "[%s] %s", status, mods[i].name);
           }
-          snprintf(mdesc, sizeof(mdesc), "ID: %s%s%s",
+          snprintf(mdesc, sizeof(mdesc), "ID: %s%s%s%s%s",
                    mods[i].id,
                    mods[i].author[0] ? " • by " : "",
-                   mods[i].author);
+                   mods[i].author,
+                   mods[i].has_webui ? " • [WebUI]" : "",
+                   mods[i].has_action ? " • [Action]" : "");
           const char * micon = (mods[i].remove_flag || mods[i].disabled) ? "@alert" : "@apps";
           acmenu_add(menu, mtitle, mdesc, (char *) micon);
         }
@@ -269,6 +271,10 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
           tool_codes[tool_cnt++] = 4;
         }
       }
+      acmenu_add(menu, "Scan Module File Conflicts",
+                 "Detect overlapping /system /vendor /product files across active root modules", "@alert");
+      tool_codes[tool_cnt++] = 17;
+
       acmenu_add(menu, "Bootloop-Saver: Disable ALL Modules",
                  "Emergency Safe Mode — disables every module in /data/adb/modules", "@alert");
       tool_codes[tool_cnt++] = 9;
@@ -388,46 +394,110 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
       if (view_mode == AFM_VIEW_MODULES) {
         if (sel >= 0 && sel < mod_cnt) {
           AFM_MODULE * mod = &mods[sel];
-          const char * mitems[6];
-          const char * mdescs[6];
-          mitems[0] = mod->disabled ? "Enable Module" : "Disable Module";
-          mdescs[0] = mod->disabled ? "Remove disable flag (active next boot)" : "Create disable flag (keeps files safe)";
-          mitems[1] = mod->remove_flag ? "Cancel Removal" : "Mark for Removal on Reboot";
-          mdescs[1] = mod->remove_flag ? "Remove pending uninstall flag" : "Magisk/KSU will cleanly uninstall on next boot";
-          mitems[2] = "Browse Module Files";
-          mdescs[2] = mod->path;
-          mitems[3] = "Edit module.prop";
-          mdescs[3] = "View or edit module metadata";
-          mitems[4] = "Edit system.prop";
-          mdescs[4] = "View, create, or edit module system.prop overrides";
-          mitems[5] = "Delete Module Now";
-          mdescs[5] = "Immediately delete entire module directory";
+          const char * mitems[8];
+          const char * mdescs[8];
+          int mcodes[8];
+          int mcnt = 0;
+          mitems[mcnt] = mod->disabled ? "Enable Module" : "Disable Module";
+          mdescs[mcnt] = mod->disabled ? "Remove disable flag (active next boot)" : "Create disable flag (keeps files safe)";
+          mcodes[mcnt++] = 0;
+          mitems[mcnt] = mod->remove_flag ? "Cancel Removal" : "Mark for Removal on Reboot";
+          mdescs[mcnt] = mod->remove_flag ? "Remove pending uninstall flag" : "Magisk/KSU/APatch will cleanly uninstall on next boot";
+          mcodes[mcnt++] = 1;
+          if (mod->has_action) {
+            mitems[mcnt] = "Run Action Script (action.sh)";
+            mdescs[mcnt] = "Execute module action.sh now and inspect live output";
+            mcodes[mcnt++] = 6;
+          }
+          if (mod->has_webui) {
+            mitems[mcnt] = "Browse Module WebUI (webroot)";
+            mdescs[mcnt] = "WebUI detected (webroot/index.html) — inspect files";
+            mcodes[mcnt++] = 7;
+          }
+          mitems[mcnt] = "Browse Module Files";
+          mdescs[mcnt] = mod->path;
+          mcodes[mcnt++] = 2;
+          mitems[mcnt] = "Edit module.prop";
+          mdescs[mcnt] = "View or edit module metadata";
+          mcodes[mcnt++] = 3;
+          mitems[mcnt] = "Edit system.prop";
+          mdescs[mcnt] = "View, create, or edit module system.prop overrides";
+          mcodes[mcnt++] = 4;
+          mitems[mcnt] = "Delete Module Now";
+          mdescs[mcnt] = "Immediately delete entire module directory";
+          mcodes[mcnt++] = 5;
 
-          int mpick = afm_action_sheet(hWin, mod->name, mitems, mdescs, 6);
+          int mpick = afm_action_sheet(hWin, mod->name, mitems, mdescs, mcnt);
           char fpath[AFM_PATH_MAX];
-          if (mpick == 0) {
+          int mcode = (mpick >= 0 && mpick < mcnt) ? mcodes[mpick] : -1;
+          if (mcode == 0) {
             afm_join_path(fpath, sizeof(fpath), mod->path, "disable");
             if (mod->disabled) unlink(fpath);
             else afm_touch_file(fpath);
           }
-          else if (mpick == 1) {
+          else if (mcode == 1) {
             afm_join_path(fpath, sizeof(fpath), mod->path, "remove");
             if (mod->remove_flag) unlink(fpath);
             else afm_touch_file(fpath);
           }
-          else if (mpick == 2) {
+          else if (mcode == 6) {
+            afm_join_path(fpath, sizeof(fpath), mod->path, "action.sh");
+            ag_setbusy_withtext("Running action.sh...");
+            int pfd[2];
+            char outbuf[8192];
+            size_t opos = 0;
+            outbuf[0] = '\0';
+            int rc = -1;
+            if (pipe(pfd) == 0) {
+              pid_t apid = fork();
+              if (apid == 0) {
+                setenv("MODDIR", mod->path, 1);
+                setenv("KSU", "true", 1);
+                dup2(pfd[1], STDOUT_FILENO);
+                dup2(pfd[1], STDERR_FILENO);
+                close(pfd[0]);
+                close(pfd[1]);
+                char * shv[3] = { (char *) "/system/bin/sh", fpath, NULL };
+                execv("/system/bin/sh", shv);
+                char * shv2[3] = { (char *) "/sbin/sh", fpath, NULL };
+                execv("/sbin/sh", shv2);
+                _exit(127);
+              }
+              close(pfd[1]);
+              ssize_t rn;
+              while ((rn = read(pfd[0], outbuf + opos, sizeof(outbuf) - opos - 1)) > 0) {
+                opos += (size_t) rn;
+                if (opos + 1 >= sizeof(outbuf)) break;
+              }
+              outbuf[opos] = '\0';
+              close(pfd[0]);
+              int st = 0;
+              if (apid > 0) {
+                waitpid(apid, &st, 0);
+                rc = WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+              }
+            }
+            char hdr[256];
+            snprintf(hdr, sizeof(hdr), "action.sh (%s) — Exit %d", mod->id, rc);
+            aw_textdialog(hWin, hdr, opos > 0 ? outbuf : "(no output)", "Close");
+          }
+          else if (mcode == 7) {
+            view_mode = AFM_VIEW_FILES;
+            afm_join_path(cur_path, sizeof(cur_path), mod->path, "webroot");
+          }
+          else if (mcode == 2) {
             view_mode = AFM_VIEW_FILES;
             snprintf(cur_path, sizeof(cur_path), "%s", mod->path);
           }
-          else if (mpick == 3) {
+          else if (mcode == 3) {
             afm_join_path(fpath, sizeof(fpath), mod->path, "module.prop");
             afm_text_editor(hWin, fpath);
           }
-          else if (mpick == 4) {
+          else if (mcode == 4) {
             afm_join_path(fpath, sizeof(fpath), mod->path, "system.prop");
             afm_text_editor(hWin, fpath);
           }
-          else if (mpick == 5) {
+          else if (mcode == 5) {
             char q[320];
             snprintf(q, sizeof(q), "Immediately delete module:\n<b>%s</b>\n(%s)", mod->name, mod->path);
             if (aw_confirm(hWin, "Delete Module", q, "@alert", "Delete", "Cancel")) {
@@ -594,6 +664,27 @@ byte afm_run(AWINDOWP parent, const char * start_path) {
             case 16:
               afm_network_probe_tool(hWin);
               break;
+            case 17: {
+              ag_setbusy_withtext("Scanning active modules for file conflicts...");
+              char * rep = (char *) malloc(16384);
+              if (rep) {
+                int c = ani_scan_module_conflicts_report(rep, 16384);
+                if (c == 0) {
+                  ani_audio_play("ok");
+                  aw_alert(hWin, "No Module Conflicts",
+                           "<#66BB6A><b>All active root modules are conflict-free!</b></#>\n\n"
+                           "No overlapping /system, /vendor, /product, /system_ext, or /odm files found.",
+                           "@confirm", NULL);
+                }
+                else {
+                  ani_audio_play("warn");
+                  char hdr[128];
+                  snprintf(hdr, sizeof(hdr), "Module Conflicts Found (%d)", c);
+                  aw_textdialog(hWin, hdr, rep, "Close");
+                }
+                free(rep);
+              }
+            } break;
           }
         }
       }

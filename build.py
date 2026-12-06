@@ -26,6 +26,7 @@ ANI_REGISTERED_FUNCS = {
     "form", "selectbox", "textbox", "viewbox", "checkviewbox", "agreebox", "menubox",
     "slider", "inputbox", "summary", "preset_save", "preset_load", "sound",
     "net_status", "require_network", "handover_to_recovery", "live_appearance", "install", "filemanager",
+    "preflight", "dry_run", "sha256", "verify_sha256", "boot_snapshot", "check_module_conflicts", "download_file",
     "alert", "textdialog", "confirm", "getdisksize", "getdiskfree", "getdiskusedpercent",
     "cmp", "cal", "iif", "exit", "pleasewait", "reboot", "back", "goto", "gotolabel",
     "include", "eval", "wizard",
@@ -289,6 +290,7 @@ CORE_SRCS = [
     # libs
     "src/libs/ani_json.c",
     "src/libs/ani_wizard_eval.c",
+    "src/libs/ani_preflight.c",
     "src/libs/aroma_array.c",
     "src/libs/aroma_audio.c",
     "src/libs/aroma_freetype.c",
@@ -434,7 +436,7 @@ def build_zip(out_zip: Path, overlay_dir: Path | None, strip_legacy_updater: boo
         for p in sorted(overlay_dir.rglob("*")):
             if p.is_file():
                 rel = p.relative_to(overlay_dir).as_posix()
-                mode = 0o755 if rel.endswith((".sh", "magisk-installer")) else 0o644
+                mode = 0o755 if rel.endswith((".sh", "magisk-installer", "update-binary-installer")) else 0o644
                 entries[rel] = (p.read_bytes(), mode)
 
     with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:

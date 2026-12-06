@@ -115,6 +115,7 @@ include $(CLEAR_VARS)
   LOCAL_SRC_FILES += \
     src/libs/ani_json.c \
     src/libs/ani_wizard_eval.c \
+    src/libs/ani_preflight.c \
     src/libs/aroma_array.c \
     src/libs/aroma_audio.c \
     src/libs/aroma_freetype.c \

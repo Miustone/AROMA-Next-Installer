@@ -895,6 +895,8 @@ void ani_settings_set_ui_scale_nosave(int pct);
 int  ani_settings_get_font_scale(void);
 void ani_settings_set_font_scale(int pct);
 void ani_settings_set_font_scale_nosave(int pct);
+const char * ani_settings_get_lang(void);
+void ani_settings_set_lang(const char * code);
 void aui_request_font_refresh(void);
 byte ani_brightness_available(void);
 int  ani_brightness_get_pct(void);
@@ -908,6 +910,34 @@ byte ani_sound_pack_exists(const char * pack_id);
 byte ani_net_probe(byte try_bringup, char * iface_out, size_t iface_sz);
 const char * ani_net_last_iface(void);
 const char * ani_net_last_detail(void);
+byte ani_net_download_file(const char * url, const char * dest_path,
+                           const char * expected_sha256,
+                           char * err_out, size_t err_sz);
+
+/* Wave 2: Preflight Guard, Pure-C SHA-256, Boot Snapshot, Module Conflict Scanner & Dry-Run */
+byte ani_get_dry_run(void);
+void ani_set_dry_run(byte on);
+byte ani_sha256_file(const char * path, char hex_out[65]);
+byte ani_sha256_verify_file(const char * path, const char * expected_hex, char actual_out[65]);
+int  ani_sha256_sidecar_check(const char * path, char actual_out[65], char expected_out[65]);
+int  ani_battery_info(byte * charging_out);
+long long ani_free_space_mb(const char * path);
+void ani_detect_root_manager(char * out, size_t out_sz);
+int  ani_create_boot_snapshot(const char * tag, char * out_dir, size_t out_dir_sz);
+int  ani_scan_module_conflicts_report(char * out_report, size_t out_sz);
+int  ani_scan_zip_module_conflicts(const char * zip_path, char * out_report, size_t out_sz);
+byte ani_preflight_guard_dialog(AWINDOWP parent, const char * title,
+                                int min_battery_pct, long long min_free_mb,
+                                const char * expected_sha256, byte allow_snapshot);
+
+/* Wave 2: JSON Language Packs & Built-In UI Localization */
+const char * ani_tr(const char * key, const char * fallback);
+const char * ani_lang_current_code(void);
+byte ani_lang_is_rtl(void);
+byte ani_lang_load_pack(const char * code);
+
+/* Button text live update */
+void acbutton_settext(ACONTROLP ctl, const char * text);
 byte ani_preset_resolve_path(const char * name, char * out_path, size_t out_sz, byte for_write);
 int  ani_preset_save(const char * name, char * saved_path, size_t saved_sz);
 int  ani_preset_load(const char * name, char * loaded_path, size_t loaded_sz);

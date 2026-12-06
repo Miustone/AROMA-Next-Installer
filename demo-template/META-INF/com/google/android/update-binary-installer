@@ -1,0 +1,62 @@
+#!/system/bin/sh
+# AROMA-Next-Installer (ANI) — Universal 64/32-bit POSIX Demo Install Script
+# Demonstrates the 5-Phase Live-Install Timeline, ETA, Collapsible Log & Safe Abort.
+
+OUTFD="$2"
+ZIPFILE="$3"
+
+ui_print() {
+  echo "ui_print $1" >&"$OUTFD"
+  echo "ui_print" >&"$OUTFD"
+}
+
+set_progress() {
+  echo "set_progress $1" >&"$OUTFD"
+}
+
+set_phase() {
+  echo "phase $1 $2" >&"$OUTFD"
+}
+
+set_phase 0 "Verifying Archive & Environment"
+set_progress 0.05
+ui_print "@Phase 1/5: Verifying Archive & Environment"
+ui_print "  Package: $ZIPFILE"
+ui_print "  ANI Version: ${AROMA_VERSION:-26.12} | Dry-Run: ${ANI_DRY_RUN:-0}"
+sleep 1
+
+set_phase 1 "Checking Active Slot & Snapshot Readiness"
+set_progress 0.22
+ui_print "@Phase 2/5: Partition Safety & Snapshot Check"
+ui_print "  Verifying active slot & /data mount health..."
+sleep 1
+
+set_phase 2 "Extracting Demo Payload"
+set_progress 0.35
+ui_print "@Phase 3/5: Extracting Demo Components"
+for step in 1 2 3 4 5; do
+  ui_print "  Extracting showcase payload chunk $step/5..."
+  case "$step" in
+    1) set_progress 0.43 ;;
+    2) set_progress 0.51 ;;
+    3) set_progress 0.59 ;;
+    4) set_progress 0.67 ;;
+    5) set_progress 0.74 ;;
+  esac
+  sleep 1
+done
+
+set_phase 3 "Applying User Configuration"
+set_progress 0.80
+ui_print "@Phase 4/5: Applying Configuration (Safe No-Op)"
+ui_print "  Reading selections from ${AROMA_TMP:-/tmp/aroma}..."
+sleep 1
+set_progress 0.90
+ui_print "  Validating module overlay rules..."
+sleep 1
+
+set_phase 4 "Finalizing Installation"
+set_progress 1.00
+ui_print "@Phase 5/5: Installation Complete"
+ui_print "  Demo installation finished cleanly (0 system files modified)."
+exit 0

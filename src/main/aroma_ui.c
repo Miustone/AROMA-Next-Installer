@@ -75,6 +75,13 @@ void RegisterAroma() {
   //-- INSTALL UI
   RegisterFunction("install",       AROMA_INSTALL);       //-- START INSTALLATION PROCCESS
   RegisterFunction("filemanager",   AROMA_FILEMANAGER);   //-- INTEGRATED FILE & MODULE MANAGER
+  RegisterFunction("preflight",     AROMA_PREFLIGHT);     //-- BUILT-IN PREFLIGHT & SAFETY GUARD
+  RegisterFunction("dry_run",       AROMA_DRY_RUN);       //-- GET/SET DRY-RUN SIMULATION MODE
+  RegisterFunction("sha256",        AROMA_SHA256);        //-- COMPUTE FILE SHA-256 HEX
+  RegisterFunction("verify_sha256", AROMA_VERIFY_SHA256); //-- VERIFY FILE SHA-256 PIN
+  RegisterFunction("boot_snapshot", AROMA_BOOT_SNAPSHOT); //-- CREATE BOOT/INIT_BOOT/DTBO SNAPSHOT
+  RegisterFunction("check_module_conflicts", AROMA_CHECK_MODULE_CONFLICTS); //-- MODULE FILE CONFLICT SCANNER
+  RegisterFunction("download_file", AROMA_DOWNLOAD_FILE); //-- TLS + SHA-256-PINNED ASSET DOWNLOADER
   //-- DIALOG UI FUNCTIONS
   RegisterFunction("alert",         AROMA_ALERT);         //-- ALERT DIALOG
   RegisterFunction("textdialog",    AROMA_TEXTDIALOG);    //-- TEXT DIALOG

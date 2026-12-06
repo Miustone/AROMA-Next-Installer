@@ -35,6 +35,7 @@ typedef struct {
 
 dword acbutton_oninput(void * x, int action, ATEV * atev) {
   ACONTROLP ctl  = (ACONTROLP) x;
+  if (ctl->h <= 0 || ctl->w <= 0) return 0;
   ACBUTTONDP  d  = (ACBUTTONDP) ctl->d;
   dword msg = 0;
 
@@ -83,6 +84,7 @@ dword acbutton_oninput(void * x, int action, ATEV * atev) {
 
 void acbutton_ondraw(void * x) {
   ACONTROLP  ctl = (ACONTROLP) x;
+  if (ctl->h <= 0 || ctl->w <= 0) return;
   ACBUTTONDP d   = (ACBUTTONDP) ctl->d;
   CANVAS *   pc  = &ctl->win->c;
 
@@ -141,6 +143,16 @@ void acbutton_ondestroy(void * x) {
     free(d);
     ctl->d = NULL;
   }
+}
+
+void acbutton_settext(ACONTROLP ctl, const char * text) {
+  if (!ctl || !ctl->d) return;
+  ACBUTTONDP d = (ACBUTTONDP) ctl->d;
+  if (d->text != NULL) {
+    free(d->text);
+  }
+  d->text = strdup(text ? text : "");
+  ctl->ondraw(ctl);
 }
 
 byte acbutton_onfocus(void * x) {

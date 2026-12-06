@@ -741,7 +741,7 @@ byte aw_themes_submenu(AWINDOWP parent) {
     byte has_bl  = ani_brightness_available();
     byte has_hap = ani_haptics_available();
     byte has_snd = ani_audio_reprobe_now();
-    int opt_cnt  = 8 + (has_bl ? 1 : 0) + (has_hap ? 1 : 0);
+    int opt_cnt  = 9 + (has_bl ? 1 : 0) + (has_hap ? 1 : 0);
     byte use_2col = (agw() > agh() && agw() >= agdp() * 200) ? 1 : 0;
     int row_cnt  = use_2col ? (((opt_cnt + 1) / 2) + 1) : (opt_cnt + 1);
     int btnH   = agdp() * (use_2col ? 18 : 20);
@@ -766,38 +766,41 @@ byte aw_themes_submenu(AWINDOWP parent) {
     aw_draw_bottom_sheet_bg(&alertbg, winX, winY, winW, winH);
 
     char lbl_theme[96], lbl_accent[96], lbl_font[96], lbl_scale[96], lbl_fsize[96];
-    char lbl_tr[96], lbl_bl[96], lbl_hap[96], lbl_snd[96], lbl_rot[96];
+    char lbl_tr[96], lbl_bl[96], lbl_hap[96], lbl_snd[96], lbl_rot[96], lbl_lang[96];
     int cur_rot = ani_settings_get_touch_rot();
     int cur_scale = ani_settings_get_ui_scale();
     int cur_fsize = ani_settings_get_font_scale();
+    const char * cur_lang = ani_settings_get_lang();
     const char * rot_name = (cur_rot == 90) ? "90 deg (Landscape)"
                           : (cur_rot == 180) ? "180 deg (Inverted)"
                           : (cur_rot == 270) ? "270 deg (Landscape R)"
                           : "0 deg (Portrait)";
-    snprintf(lbl_theme,  sizeof(lbl_theme),  "Theme: %s",          aw_theme_display_name(acfg_var.themename));
-    snprintf(lbl_accent, sizeof(lbl_accent), "Accent Color: %s",   aw_accent_display_name(aui_get_user_accent()));
-    snprintf(lbl_font,   sizeof(lbl_font),   "Font: %s",           aw_font_display_name(aui_get_user_font()));
+    snprintf(lbl_theme,  sizeof(lbl_theme),  "%s: %s", ani_tr("appearance.theme", "Theme"), aw_theme_display_name(acfg_var.themename));
+    snprintf(lbl_accent, sizeof(lbl_accent), "%s: %s", ani_tr("appearance.accent", "Accent"), aw_accent_display_name(aui_get_user_accent()));
+    snprintf(lbl_font,   sizeof(lbl_font),   "%s: %s", ani_tr("appearance.font", "Font"), aw_font_display_name(aui_get_user_font()));
     if (cur_scale == 100) {
-      snprintf(lbl_scale, sizeof(lbl_scale), "UI Scale (DPI): Balanced (%ddp)", agdp());
+      snprintf(lbl_scale, sizeof(lbl_scale), "%s: Balanced (%ddp)", ani_tr("appearance.ui_scale", "UI Scale (DPI)"), agdp());
     }
     else {
-      snprintf(lbl_scale, sizeof(lbl_scale), "UI Scale (DPI): %d%% (%ddp)", cur_scale, agdp());
+      snprintf(lbl_scale, sizeof(lbl_scale), "%s: %d%% (%ddp)", ani_tr("appearance.ui_scale", "UI Scale (DPI)"), cur_scale, agdp());
     }
     if (cur_fsize == 100) {
-      snprintf(lbl_fsize, sizeof(lbl_fsize), "Font Size: Balanced (100%%)");
+      snprintf(lbl_fsize, sizeof(lbl_fsize), "%s: 100%%", ani_tr("appearance.font_size", "Font Size"));
     }
     else {
-      snprintf(lbl_fsize, sizeof(lbl_fsize), "Font Size: %d%%", cur_fsize);
+      snprintf(lbl_fsize, sizeof(lbl_fsize), "%s: %d%%", ani_tr("appearance.font_size", "Font Size"), cur_fsize);
     }
-    snprintf(lbl_tr,     sizeof(lbl_tr),     "Transition: %s",     aw_transition_display_name(aui_get_user_transition()));
-    snprintf(lbl_bl,     sizeof(lbl_bl),     "Brightness: %d%%",   ani_brightness_get_pct());
-    snprintf(lbl_hap,    sizeof(lbl_hap),    "Haptics: %s",        ani_settings_get_haptics() ? "ON" : "OFF");
-    snprintf(lbl_snd,    sizeof(lbl_snd),    has_snd ? "Sound Pack: %s" : "Sound Pack: %s (No Card)",
-             aw_sound_pack_display_name());
-    snprintf(lbl_rot,    sizeof(lbl_rot),    "Screen Rotation: %s", rot_name);
+    snprintf(lbl_tr,     sizeof(lbl_tr),     "%s: %s", ani_tr("appearance.transition", "Transition"), aw_transition_display_name(aui_get_user_transition()));
+    snprintf(lbl_bl,     sizeof(lbl_bl),     "%s: %d%%", ani_tr("appearance.brightness", "Brightness"), ani_brightness_get_pct());
+    snprintf(lbl_hap,    sizeof(lbl_hap),    "%s: %s", ani_tr("appearance.haptics", "Haptics"), ani_settings_get_haptics() ? "ON" : "OFF");
+    snprintf(lbl_snd,    sizeof(lbl_snd),    has_snd ? "%s: %s" : "%s: %s (No Card)",
+             ani_tr("appearance.sound_pack", "Sound Pack"), aw_sound_pack_display_name());
+    snprintf(lbl_rot,    sizeof(lbl_rot),    "%s: %s", ani_tr("appearance.rotation", "Rotation"), rot_name);
+    snprintf(lbl_lang,   sizeof(lbl_lang),   "%s: %s", ani_tr("appearance.language", "Language"),
+             (cur_lang && strcmp(cur_lang, "de") == 0) ? "Deutsch (DE)" : "English (EN)");
 
-    char * opt_lbls[12];
-    byte   opt_msgs[12];
+    char * opt_lbls[14];
+    byte   opt_msgs[14];
     int    oi = 0;
     opt_lbls[oi] = lbl_theme;  opt_msgs[oi++] = 15;
     opt_lbls[oi] = lbl_accent; opt_msgs[oi++] = 19;
@@ -813,6 +816,7 @@ byte aw_themes_submenu(AWINDOWP parent) {
     }
     opt_lbls[oi] = lbl_snd;    opt_msgs[oi++] = 22;
     opt_lbls[oi] = lbl_rot;    opt_msgs[oi++] = 23;
+    opt_lbls[oi] = lbl_lang;   opt_msgs[oi++] = 26;
 
     AWINDOWP hWin = aw(&alertbg);
     int bi;
@@ -856,6 +860,7 @@ byte aw_themes_submenu(AWINDOWP parent) {
         case 23: pick = 8; ondispatch = 0; break;
         case 24: pick = 10; ondispatch = 0; break;
         case 25: pick = 11; ondispatch = 0; break;
+        case 26: pick = 12; ondispatch = 0; break;
       }
     }
 
@@ -909,6 +914,13 @@ byte aw_themes_submenu(AWINDOWP parent) {
       aw_reopen_appearance = 1;
       keep_hub = 0; /* Redraw active screen in new orientation and keep Appearance Hub open! */
     }
+    else if (pick == 12) {
+      const char * cur = ani_settings_get_lang();
+      ani_settings_set_lang((cur && strcmp(cur, "de") == 0) ? "en" : "de");
+      vibrate(15);
+      ani_audio_play("tap");
+      any_changed = 1;
+    }
     else if (pick == 9) {
       any_changed = 1;
       aw_reopen_appearance = 1;
@@ -955,13 +967,13 @@ byte aw_showmenu(AWINDOWP parent) {
   char * mlbls[6];
   byte   mmsgs[6];
   int    mi = 0;
-  mlbls[mi] = acfg_var.text_about;      mmsgs[mi++] = 11;
-  mlbls[mi] = "Appearance";             mmsgs[mi++] = 15;
+  mlbls[mi] = (char *) ani_tr("menu.about", acfg_var.text_about); mmsgs[mi++] = 11;
+  mlbls[mi] = (char *) ani_tr("menu.appearance", "Appearance");   mmsgs[mi++] = 15;
   if (!in_fm) {
-    mlbls[mi] = "Presets (.anipreset)"; mmsgs[mi++] = 18;
-    mlbls[mi] = "Filemanager";          mmsgs[mi++] = 17;
+    mlbls[mi] = (char *) ani_tr("menu.presets", "Presets (.anipreset)"); mmsgs[mi++] = 18;
+    mlbls[mi] = (char *) ani_tr("menu.filemanager", "Filemanager");      mmsgs[mi++] = 17;
   }
-  mlbls[mi] = "Exit";                   mmsgs[mi++] = 14;
+  mlbls[mi] = (char *) ani_tr("menu.quit", "Exit");               mmsgs[mi++] = 14;
   AWINDOWP hWin   = aw(&alertbg);
   int bi;
   for (bi = 0; bi < mi; bi++) {

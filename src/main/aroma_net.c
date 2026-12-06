@@ -38,6 +38,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "../aroma.h"
 
@@ -292,4 +293,117 @@ const char * ani_net_last_iface(void) {
 
 const char * ani_net_last_detail(void) {
   return ani_net_detail_buf;
+}
+
+/* TLS + SHA-256-Pinned Online Asset Downloader (no shell invocation -> zero injection risk) */
+static byte ani_net_safe_url(const char * url) {
+  if (!url || strncmp(url, "https://", 8) != 0 || strlen(url) > 1024) return 0;
+  const char * p;
+  for (p = url; *p; p++) {
+    unsigned char c = (unsigned char) *p;
+    if (c <= 0x20 || c == '\'' || c == '"' || c == '`' || c == ';' ||
+        c == '|' || c == '$' || c == '\n' || c == '\r' || c == '\\') {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int ani_net_exec_client(char * const argv[]) {
+  pid_t pid = fork();
+  if (pid < 0) return -1;
+  if (pid == 0) {
+    int devnull = open("/dev/null", O_WRONLY);
+    if (devnull >= 0) {
+      dup2(devnull, STDOUT_FILENO);
+      dup2(devnull, STDERR_FILENO);
+      close(devnull);
+    }
+    execvp(argv[0], argv);
+    _exit(127);
+  }
+  int status = 0;
+  if (waitpid(pid, &status, 0) < 0) return -1;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+byte ani_net_download_file(const char * url, const char * dest_path,
+                           const char * expected_sha256,
+                           char * err_out, size_t err_sz) {
+  if (err_out && err_sz > 0) err_out[0] = '\0';
+  if (!ani_net_safe_url(url)) {
+    if (err_out) snprintf(err_out, err_sz, "Only valid https:// URLs are permitted.");
+    return 0;
+  }
+  if (!dest_path || !dest_path[0]) {
+    if (err_out) snprintf(err_out, err_sz, "Invalid destination path.");
+    return 0;
+  }
+
+  /* Ensure network is reachable (auto-brings up USB-C LAN in Recovery if needed) */
+  if (!ani_net_probe(1, NULL, 0)) {
+    if (err_out) snprintf(err_out, err_sz, "Offline: %s", ani_net_last_detail());
+    return 0;
+  }
+
+  char part[1088];
+  snprintf(part, sizeof(part), "%s.ani.part", dest_path);
+  unlink(part);
+
+  int rc = 127;
+  /* 1. Prefer curl with strict HTTPS + TLS 1.2+ */
+  {
+    char * argv[] = {
+      (char *) "curl", (char *) "--proto", (char *) "=https",
+      (char *) "--tlsv1.2", (char *) "--fail", (char *) "--location",
+      (char *) "--connect-timeout", (char *) "15",
+      (char *) "--max-time", (char *) "180",
+      (char *) "-sS", (char *) "-o", part, (char *) url, NULL
+    };
+    rc = ani_net_exec_client(argv);
+  }
+  /* 2. Fallback: wget / busybox wget / toybox wget */
+  if (rc == 127) {
+    char * argv[] = { (char *) "wget", (char *) "-q", (char *) "-O", part, (char *) url, NULL };
+    rc = ani_net_exec_client(argv);
+  }
+  if (rc == 127) {
+    char * argv[] = { (char *) "busybox", (char *) "wget", (char *) "-q", (char *) "-O", part, (char *) url, NULL };
+    rc = ani_net_exec_client(argv);
+  }
+  if (rc == 127) {
+    char * argv[] = { (char *) "toybox", (char *) "wget", (char *) "-O", part, (char *) url, NULL };
+    rc = ani_net_exec_client(argv);
+  }
+
+  struct stat st;
+  if (rc != 0 || stat(part, &st) != 0 || st.st_size <= 0) {
+    unlink(part);
+    if (err_out) {
+      snprintf(err_out, err_sz, (rc == 127)
+               ? "No HTTPS client (curl/wget/busybox) available in environment."
+               : "HTTPS download failed (exit code %d).", rc);
+    }
+    return 0;
+  }
+
+  /* Verify SHA-256 pin if provided */
+  if (expected_sha256 && expected_sha256[0]) {
+    char actual[65] = "";
+    if (!ani_sha256_verify_file(part, expected_sha256, actual)) {
+      unlink(part);
+      if (err_out) {
+        snprintf(err_out, err_sz, "SHA-256 pin mismatch! Got %.16s... expected %.16s...",
+                 actual, expected_sha256);
+      }
+      return 0;
+    }
+  }
+
+  if (rename(part, dest_path) != 0) {
+    unlink(part);
+    if (err_out) snprintf(err_out, err_sz, "Failed to save file: %s", strerror(errno));
+    return 0;
+  }
+  return 1;
 }

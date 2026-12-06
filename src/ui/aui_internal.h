@@ -133,6 +133,13 @@ Value * AROMA_NET_STATUS(const char * name, State * state, int argc, Expr * argv
 Value * AROMA_REQUIRE_NETWORK(const char * name, State * state, int argc, Expr * argv[]);
 Value * AROMA_HANDOVER_TO_RECOVERY(const char * name, State * state, int argc, Expr * argv[]);
 Value * AROMA_FILEMANAGER(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_PREFLIGHT(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_DRY_RUN(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_SHA256(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_VERIFY_SHA256(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_BOOT_SNAPSHOT(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_CHECK_MODULE_CONFLICTS(const char * name, State * state, int argc, Expr * argv[]);
+Value * AROMA_DOWNLOAD_FILE(const char * name, State * state, int argc, Expr * argv[]);
 
 /* Edify Wizard UI Page Functions (aui_pages.c) */
 Value * AROMA_ANISPLASH(const char * name, State * state, int argc, Expr * argv[]);

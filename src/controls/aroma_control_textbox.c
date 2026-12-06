@@ -39,6 +39,7 @@ typedef struct {
 } ACTEXTD, * ACTEXTDP;
 dword actext_oninput(void * x, int action, ATEV * atev) {
   ACONTROLP ctl = (ACONTROLP) x;
+  if (ctl->h <= 0 || ctl->w <= 0) return 0;
   ACTEXTDP  d  = (ACTEXTDP) ctl->d;
   
   if (d->maxScrollY == 0) {
@@ -148,6 +149,7 @@ dword actext_oninput(void * x, int action, ATEV * atev) {
 }
 void actext_ondraw(void * x) {
   ACONTROLP ctl = (ACONTROLP) x;
+  if (ctl->h <= 0 || ctl->w <= 0) return;
   ACTEXTDP  d  = (ACTEXTDP) ctl->d;
   CANVAS  * pc = &ctl->win->c;
   //-- Init Device Pixel Size

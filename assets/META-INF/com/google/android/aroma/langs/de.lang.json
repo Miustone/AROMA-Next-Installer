@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "code": "de",
+    "name": "Deutsch",
+    "rtl": false
+  },
+  "strings": {
+    "common": {
+      "ok": "OK",
+      "next": "Weiter >",
+      "back": "Zurück",
+      "cancel": "Abbrechen",
+      "close": "Schließen",
+      "yes": "Ja",
+      "no": "Nein"
+    },
+    "menu": {
+      "title": "Menü",
+      "about": "Über ANI",
+      "appearance": "Darstellung",
+      "presets": "Vorlagen (Presets)",
+      "filemanager": "Dateimanager (ANF)",
+      "quit": "Installation beenden"
+    },
+    "appearance": {
+      "title": "Darstellung",
+      "theme": "Design",
+      "accent": "Akzentfarbe",
+      "font": "Schriftart",
+      "transition": "Animation",
+      "ui_scale": "UI-Skalierung (DPI)",
+      "font_size": "Schriftgröße",
+      "brightness": "Helligkeit",
+      "sound_pack": "Sound-Paket",
+      "haptics": "Vibration",
+      "rotation": "Drehung",
+      "language": "Sprache"
+    },
+    "preflight": {
+      "title": "Preflight & Sicherheits-Check"
+    },
+    "install": {
+      "save_logs": "Logs speichern",
+      "hide_log": "Log ausblenden",
+      "show_log": "Log einblenden",
+      "abort": "Abbrechen"
+    }
+  }
+}

@@ -59,6 +59,8 @@ typedef struct {
   byte disabled;
   byte remove_flag;
   byte update_flag;
+  byte has_webui;
+  byte has_action;
 } AFM_MODULE;
 
 extern byte afm_active;

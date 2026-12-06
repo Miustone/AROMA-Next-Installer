@@ -1002,6 +1002,16 @@ Value * AROMA_INI_GET(const char * name, State * state, int argc, Expr * argv[])
   else if (strcmp(args[0], "slot") == 0) {
     aui_get_slot_suffix(retval, sizeof(retval));
   }
+  else if (strcmp(args[0], "dry_run") == 0) {
+    snprintf(retval, 128, "%s", ani_get_dry_run() ? "1" : "0");
+  }
+  else if (strcmp(args[0], "battery") == 0) {
+    int b = ani_battery_info(NULL);
+    snprintf(retval, 128, "%d", b);
+  }
+  else if (strcmp(args[0], "root_manager") == 0) {
+    ani_detect_root_manager(retval, 128);
+  }
   else if (strcmp(args[0], "text_ok") == 0) {
     snprintf(retval, 128, "%s", acfg()->text_ok);
   }
@@ -2068,6 +2078,134 @@ Value * AROMA_FILEMANAGER(const char * name, State * state, int argc, Expr * arg
   }
   aui_isbgredraw = 1;
   return StringValue(strdup("1"));
+}
+
+//*
+//* preflight([title, min_batt, min_free_mb, expected_sha256])
+//*
+Value * AROMA_PREFLIGHT(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc > 4) {
+    return ErrorAbort(state, "%s() expects 0..4 args (title, min_batt, min_free_mb, expected_sha256), got %d", name, argc);
+  }
+  if (a_volkey_mode()) {
+    return StringValue(strdup("1"));
+  }
+  aui_ensure_ready();
+  _INITARGS();
+  const char * title  = (argc >= 1 && args[0][0]) ? args[0] : NULL;
+  int          mbatt  = (argc >= 2 && args[1][0]) ? atoi(args[1]) : 15;
+  long long    mfree  = (argc >= 3 && args[2][0]) ? atoll(args[2]) : 128;
+  const char * expsha = (argc >= 4 && args[3][0]) ? args[3] : NULL;
+  byte ok = ani_preflight_guard_dialog(NULL, title, mbatt, mfree, expsha, 1);
+  _FREEARGS();
+  aui_isbgredraw = 1;
+  return StringValue(strdup(ok ? "1" : "0"));
+}
+
+//*
+//* dry_run([on]) - Get or toggle Dry-Run Simulation Mode ("1" / "0")
+//*
+Value * AROMA_DRY_RUN(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc > 1) {
+    return ErrorAbort(state, "%s() expects 0 or 1 arg, got %d", name, argc);
+  }
+  if (argc == 1) {
+    _INITARGS();
+    ani_set_dry_run((strcmp(args[0], "1") == 0 || strcasecmp(args[0], "true") == 0 || strcasecmp(args[0], "yes") == 0) ? 1 : 0);
+    _FREEARGS();
+  }
+  return StringValue(strdup(ani_get_dry_run() ? "1" : "0"));
+}
+
+//*
+//* sha256(path) - Compute RFC 6234 SHA-256 hex digest of a file
+//*
+Value * AROMA_SHA256(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc != 1) {
+    return ErrorAbort(state, "%s() expects 1 arg (path), got %d", name, argc);
+  }
+  _INITARGS();
+  char hex[65] = "";
+  ani_sha256_file(args[0], hex);
+  _FREEARGS();
+  return StringValue(strdup(hex));
+}
+
+//*
+//* verify_sha256(path, expected_hex) - Returns "1" if file matches SHA-256, else "0"
+//*
+Value * AROMA_VERIFY_SHA256(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc != 2) {
+    return ErrorAbort(state, "%s() expects 2 args (path, expected_sha256), got %d", name, argc);
+  }
+  _INITARGS();
+  byte ok = ani_sha256_verify_file(args[0], args[1], NULL);
+  _FREEARGS();
+  return StringValue(strdup(ok ? "1" : "0"));
+}
+
+//*
+//* boot_snapshot([tag]) - Create active-slot boot/init_boot/dtbo backup with manifest.sha256
+//*
+Value * AROMA_BOOT_SNAPSHOT(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc > 1) {
+    return ErrorAbort(state, "%s() expects 0 or 1 arg (tag), got %d", name, argc);
+  }
+  char dir[512] = "";
+  const char * tag = "script";
+  if (argc == 1) {
+    _INITARGS();
+    if (args[0][0]) tag = args[0];
+    ani_create_boot_snapshot(tag, dir, sizeof(dir));
+    _FREEARGS();
+  }
+  else {
+    ani_create_boot_snapshot(tag, dir, sizeof(dir));
+  }
+  return StringValue(strdup(dir));
+}
+
+//*
+//* check_module_conflicts([zip_path]) - Returns number of overlapping files with active root modules
+//*
+Value * AROMA_CHECK_MODULE_CONFLICTS(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc > 1) {
+    return ErrorAbort(state, "%s() expects 0 or 1 arg (optional zip_path), got %d", name, argc);
+  }
+  int cnt = 0;
+  if (argc == 1) {
+    _INITARGS();
+    if (args[0][0]) cnt = ani_scan_zip_module_conflicts(args[0], NULL, 0);
+    else cnt = ani_scan_module_conflicts_report(NULL, 0);
+    _FREEARGS();
+  }
+  else {
+    cnt = ani_scan_zip_module_conflicts(getArgv(1), NULL, 0);
+  }
+  char out[24];
+  snprintf(out, sizeof(out), "%d", cnt);
+  return StringValue(strdup(out));
+}
+
+//*
+//* download_file(url, dest_path, [expected_sha256]) - HTTPS + optional SHA-256-pinned download
+//*
+Value * AROMA_DOWNLOAD_FILE(const char * name, State * state, int argc, Expr * argv[]) {
+  if (argc != 2 && argc != 3) {
+    return ErrorAbort(state, "%s() expects 2 or 3 args (https_url, dest_path, [expected_sha256]), got %d", name, argc);
+  }
+  _INITARGS();
+  char err[256] = "";
+  const char * pin = (argc == 3 && args[2][0]) ? args[2] : NULL;
+  byte ok = ani_net_download_file(args[0], args[1], pin, err, sizeof(err));
+  if (!ok && err[0]) {
+    aui_setvar((char *) "download_error", err);
+  }
+  else if (ok) {
+    aui_setvar((char *) "download_error", (char *) "");
+  }
+  _FREEARGS();
+  return StringValue(strdup(ok ? "1" : "0"));
 }
 
 /************************************[ AROMA EDIFY REGISTER ]************************************/

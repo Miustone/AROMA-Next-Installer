@@ -24,6 +24,7 @@ static char g_sound_pack[64] = "ani";
 static int  g_touch_rot    = 0;   /* 0, 90, 180, 270 */
 static int  g_ui_scale     = 100; /* 100 = Balanced Auto Default */
 static int  g_font_scale   = 100; /* 100 = Balanced Auto Default */
+static char g_ui_lang[32]  = "en";
 
 /* Backlight sysfs cache + Android DisplayManager override cache */
 static byte g_bl_probed    = 0;
@@ -61,6 +62,14 @@ const char * ani_settings_get_sound_pack(void) { return g_sound_pack; }
 int  ani_settings_get_touch_rot(void){ return g_touch_rot; }
 int  ani_settings_get_ui_scale(void) { return g_ui_scale; }
 int  ani_settings_get_font_scale(void) { return g_font_scale; }
+const char * ani_settings_get_lang(void) { return g_ui_lang; }
+
+void ani_settings_set_lang(const char * code) {
+  if (!code || !code[0]) code = "en";
+  snprintf(g_ui_lang, sizeof(g_ui_lang), "%s", code);
+  ani_lang_load_pack(g_ui_lang);
+  ani_settings_save();
+}
 
 void ani_settings_set_haptics(byte on) {
   g_haptics_on = on ? 1 : 0;
@@ -190,6 +199,8 @@ void ani_settings_load(void) {
     } else if (strcmp(k, "font_scale") == 0) {
       int fs = atoi(v);
       if (fs >= 60 && fs <= 200) g_font_scale = fs;
+    } else if (strcmp(k, "lang") == 0 && v[0] != '\0') {
+      snprintf(g_ui_lang, sizeof(g_ui_lang), "%s", v);
     }
   }
   fclose(fp);
@@ -218,6 +229,9 @@ void ani_settings_load(void) {
   }
   if (g_touch_rot != 0) {
     ag_set_rotation(g_touch_rot);
+  }
+  if (g_ui_lang[0] != '\0') {
+    ani_lang_load_pack(g_ui_lang);
   }
 }
 
@@ -248,6 +262,7 @@ void ani_settings_save(void) {
   fprintf(fp, "touch_rot=%d\n",  g_touch_rot);
   fprintf(fp, "ui_scale=%d\n",   g_ui_scale);
   fprintf(fp, "font_scale=%d\n", g_font_scale);
+  fprintf(fp, "lang=%s\n",       g_ui_lang[0] ? g_ui_lang : "en");
   fclose(fp);
   chmod(path, 0644);
 }

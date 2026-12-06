@@ -1304,6 +1304,10 @@ int afm_scan_modules(AFM_MODULE * mods, int max_mods) {
     m->remove_flag = afm_path_exists(flagp);
     afm_join_path(flagp, sizeof(flagp), mpath, "update");
     m->update_flag = afm_path_exists(flagp);
+    afm_join_path(flagp, sizeof(flagp), mpath, "webroot/index.html");
+    m->has_webui = afm_path_exists(flagp);
+    afm_join_path(flagp, sizeof(flagp), mpath, "action.sh");
+    m->has_action = afm_path_exists(flagp);
     cnt++;
   }
   closedir(d);

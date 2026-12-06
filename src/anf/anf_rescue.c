@@ -728,6 +728,200 @@ static byte afm_dump_raw_partition(const char * src_dev, const char * dst_img, u
   return (ok && total > 0) ? 1 : 0;
 }
 
+static byte afm_flash_raw_partition(const char * img_path, const char * dev_path, unsigned long long * out_bytes) {
+  int rfd = open(img_path, O_RDONLY);
+  if (rfd < 0) return 0;
+  int wfd = open(dev_path, O_WRONLY);
+  if (wfd < 0) {
+    close(rfd);
+    return 0;
+  }
+  char * buf = (char *) malloc(262144);
+  if (!buf) {
+    close(rfd);
+    close(wfd);
+    return 0;
+  }
+  unsigned long long total = 0;
+  byte ok = 1;
+  ssize_t n;
+  while ((n = read(rfd, buf, 262144)) > 0) {
+    ssize_t off = 0;
+    while (off < n) {
+      ssize_t w = write(wfd, buf + off, (size_t)(n - off));
+      if (w <= 0) { ok = 0; break; }
+      off += w;
+    }
+    if (!ok) break;
+    total += (unsigned long long) n;
+  }
+  free(buf);
+  close(rfd);
+  fsync(wfd);
+  close(wfd);
+  if (out_bytes) *out_bytes = total;
+  return (ok && total > 0) ? 1 : 0;
+}
+
+/* 1-Tap Snapshot Rollback: verifies manifest.sha256 and flashes boot/init_boot/dtbo back safely */
+static void afm_snapshot_rollback_menu(AWINDOWP parent) {
+  char backups_root[AFM_PATH_MAX];
+  snprintf(backups_root, sizeof(backups_root), "%s/Backups", afm_ani_root_dir());
+
+  DIR * d = opendir(backups_root);
+  if (!d) {
+    aw_alert(parent, "No Snapshots Found",
+             "No backup snapshots exist yet under:\n<b>/sdcard/ANI/Backups/</b>\n\n"
+             "Create one via Preflight Guard or 1-Tap Raw Backup first.",
+             "@alert", NULL);
+    return;
+  }
+
+  char snap_names[24][128];
+  char snap_descs[24][160];
+  const char * items[24];
+  const char * descs[24];
+  int cnt = 0;
+  struct dirent * de;
+  while ((de = readdir(d)) != NULL && cnt < 24) {
+    if (de->d_name[0] == '.') continue;
+    char full[AFM_PATH_MAX];
+    afm_join_path(full, sizeof(full), backups_root, de->d_name);
+    if (!afm_dir_exists(full)) continue;
+    snprintf(snap_names[cnt], sizeof(snap_names[cnt]), "%s", de->d_name);
+    char mf[AFM_PATH_MAX];
+    afm_join_path(mf, sizeof(mf), full, "manifest.sha256");
+    snprintf(snap_descs[cnt], sizeof(snap_descs[cnt]), "%s",
+             file_exists(mf) ? "SHA-256 verified manifest present" : "Raw snapshot directory");
+    items[cnt] = snap_names[cnt];
+    descs[cnt] = snap_descs[cnt];
+    cnt++;
+  }
+  closedir(d);
+
+  if (cnt == 0) {
+    aw_alert(parent, "No Snapshots Found", "Backup folder is empty.", "@alert", NULL);
+    return;
+  }
+
+  int pick = afm_action_sheet(parent, "1-Tap Snapshot Rollback", items, descs, cnt);
+  if (pick < 0 || pick >= cnt) return;
+
+  char snap_dir[AFM_PATH_MAX];
+  afm_join_path(snap_dir, sizeof(snap_dir), backups_root, snap_names[pick]);
+
+  char slot[16] = "";
+  aui_get_slot_suffix(slot, sizeof(slot));
+
+  /* Verify SHA-256 manifest if present */
+  char mf_path[AFM_PATH_MAX];
+  afm_join_path(mf_path, sizeof(mf_path), snap_dir, "manifest.sha256");
+  int verified_cnt = 0;
+  if (file_exists(mf_path)) {
+    ag_setbusy_withtext("Verifying snapshot SHA-256...");
+    FILE * mf = fopen(mf_path, "r");
+    if (mf) {
+      char line[512];
+      while (fgets(line, sizeof(line), mf)) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
+        if (strlen(line) < 67) continue;
+        char exp_sha[65];
+        memcpy(exp_sha, line, 64);
+        exp_sha[64] = '\0';
+        char * fn = line + 64;
+        while (*fn == ' ' || *fn == '\t') fn++;
+        size_t flen = strlen(fn);
+        while (flen > 0 && (fn[flen - 1] == '\n' || fn[flen - 1] == '\r')) fn[--flen] = '\0';
+        if (!fn[0]) continue;
+        char img_p[AFM_PATH_MAX];
+        afm_join_path(img_p, sizeof(img_p), snap_dir, fn);
+        if (!ani_sha256_verify_file(img_p, exp_sha, NULL)) {
+          fclose(mf);
+          char emsg[512];
+          snprintf(emsg, sizeof(emsg),
+                   "<#EF5350><b>SHA-256 Verification Failed!</b></#>\n\n"
+                   "Corrupt image: <b>%s</b>\n\nRollback aborted for device safety.", fn);
+          aw_alert(parent, "Rollback Aborted", emsg, "@alert", NULL);
+          return;
+        }
+        verified_cnt++;
+      }
+      fclose(mf);
+    }
+  }
+
+  /* Match available images to active-slot block devices */
+  const char * base_names[3] = { "boot", "init_boot", "dtbo" };
+  char img_paths[3][AFM_PATH_MAX];
+  char dev_paths[3][256];
+  byte valid[3] = { 0, 0, 0 };
+  int found_imgs = 0;
+  char plan[1024];
+  size_t ppos = (size_t) snprintf(plan, sizeof(plan),
+                                  "<b>Snapshot:</b> %s\n"
+                                  "<b>Active Slot:</b> %s\n"
+                                  "<b>Integrity:</b> %s\n\n"
+                                  "<b>Partitions to Restore:</b>\n",
+                                  snap_names[pick],
+                                  slot[0] ? slot : "single-slot",
+                                  verified_cnt > 0 ? "<#66BB6A>SHA-256 Verified</#>" : "Unverified raw images");
+
+  int i;
+  for (i = 0; i < 3; i++) {
+    img_paths[i][0] = '\0';
+    dev_paths[i][0] = '\0';
+    char cand[AFM_PATH_MAX];
+    snprintf(cand, sizeof(cand), "%s/%s%s.img", snap_dir, base_names[i], slot);
+    if (!file_exists(cand)) {
+      snprintf(cand, sizeof(cand), "%s/%s.img", snap_dir, base_names[i]);
+    }
+    if (file_exists(cand) && afm_find_block_part(base_names[i], slot, dev_paths[i], sizeof(dev_paths[i]))) {
+      snprintf(img_paths[i], sizeof(img_paths[i]), "%s", cand);
+      valid[i] = 1;
+      found_imgs++;
+      ppos += (size_t) snprintf(plan + ppos, sizeof(plan) - ppos,
+                                "  • %s%s  <-  %s\n", base_names[i], slot, dev_paths[i]);
+    }
+  }
+
+  if (found_imgs == 0) {
+    aw_alert(parent, "Slot Mismatch / Empty",
+             "No matching boot / init_boot / dtbo images for the current active slot were found in this snapshot.",
+             "@alert", NULL);
+    return;
+  }
+
+  snprintf(plan + ppos, sizeof(plan) - ppos,
+           "\n<#FFA726><b>WARNING:</b> This writes directly to raw boot block devices!</#>");
+  if (!aw_confirm(parent, "Confirm 1-Tap Rollback", plan, "@alert", "Restore Now", "Cancel")) {
+    return;
+  }
+
+  ag_setbusy_withtext("Restoring boot snapshot...");
+  char res_msg[1024];
+  size_t rpos = (size_t) snprintf(res_msg, sizeof(res_msg), "<b>Rollback Results:</b>\n\n");
+  int restored = 0;
+  for (i = 0; i < 3; i++) {
+    if (!valid[i]) continue;
+    unsigned long long bytes = 0;
+    if (afm_flash_raw_partition(img_paths[i], dev_paths[i], &bytes)) {
+      char sz[32];
+      afm_format_size((off_t) bytes, sz, sizeof(sz));
+      rpos += (size_t) snprintf(res_msg + rpos, sizeof(res_msg) - rpos,
+                                "<#66BB6A>• %s%s — RESTORED (%s)</#>\n", base_names[i], slot, sz);
+      restored++;
+    }
+    else {
+      rpos += (size_t) snprintf(res_msg + rpos, sizeof(res_msg) - rpos,
+                                "<#EF5350>• %s%s — FAILED (permission/ro)</#>\n", base_names[i], slot);
+    }
+  }
+  sync();
+  ani_audio_play(restored == found_imgs ? "done" : "warn");
+  aw_alert(parent, (restored == found_imgs) ? "Rollback Complete" : "Rollback Partial / Failed",
+           res_msg, (restored == found_imgs) ? "@confirm" : "@alert", NULL);
+}
+
 void afm_partition_backup_menu(AWINDOWP parent) {
   char slot[16] = "";
   aui_get_slot_suffix(slot, sizeof(slot));
@@ -741,16 +935,23 @@ void afm_partition_backup_menu(AWINDOWP parent) {
   byte has_init = afm_find_block_part("init_boot", slot, init_boot_dev, sizeof(init_boot_dev));
   byte has_dtbo = afm_find_block_part("dtbo", slot, dtbo_dev, sizeof(dtbo_dev));
 
-  const char * items[2] = {
+  const char * items[3] = {
     "View Partition & Slot Info Card",
-    "1-Tap Raw Backup (boot + init_boot + dtbo)"
+    "1-Tap Raw Backup (boot + init_boot + dtbo + SHA-256)",
+    "1-Tap Snapshot Rollback (Restore Previous Backup)"
   };
-  const char * descs[2] = {
+  const char * descs[3] = {
     "Inspect A/B slots, free /data & /sdcard storage, and boot block devices",
-    "Dump active-slot raw images to /sdcard/ANI/Backups/<slot>_timestamp/"
+    "Dump active-slot raw images + SHA-256 manifest to /sdcard/ANI/Backups/",
+    "Verify manifest.sha256 & restore boot/init_boot/dtbo from a saved snapshot"
   };
-  int pick = afm_action_sheet(parent, "Partitions & Boot Backup", items, descs, 2);
-  if (pick < 0 || pick > 1) return;
+  int pick = afm_action_sheet(parent, "Partitions & Boot Backup", items, descs, 3);
+  if (pick < 0 || pick > 2) return;
+
+  if (pick == 2) {
+    afm_snapshot_rollback_menu(parent);
+    return;
+  }
 
   if (pick == 0) {
     char data_free[96], sd_free[96];
@@ -808,54 +1009,20 @@ void afm_partition_backup_menu(AWINDOWP parent) {
     return;
   }
 
-  time_t now = time(NULL);
-  struct tm tmv;
-  localtime_r(&now, &tmv);
-  char ts[32];
-  strftime(ts, sizeof(ts), "%Y%m%d_%H%M%S", &tmv);
-
-  char dir[AFM_PATH_MAX];
-  snprintf(dir, sizeof(dir), "%s/Backups/slot%s_%s",
-           afm_ani_root_dir(), slot[0] ? slot : "_single", ts);
-  if (!afm_mkdir_p_simple(dir)) {
-    aw_alert(parent, "Backup Failed", "Cannot create backup folder (storage may be encrypted or read-only).", "@alert", NULL);
-    return;
-  }
-
-  ag_setbusy_withtext("Dumping boot images...");
+  ag_setbusy_withtext("Dumping boot images + SHA-256...");
+  char dir[AFM_PATH_MAX] = "";
+  int dumped = ani_create_boot_snapshot("manual", dir, sizeof(dir));
   char summary[1024];
-  size_t pos = (size_t) snprintf(summary, sizeof(summary), "<b>Backup Directory:</b>\n%s\n\n", dir);
-  int dumped = 0;
-
-  struct {
-    const char * name;
-    const char * dev;
-    byte avail;
-  } targets[3] = {
-    { "boot",      boot_dev,      has_boot },
-    { "init_boot", init_boot_dev, has_init },
-    { "dtbo",      dtbo_dev,      has_dtbo },
-  };
-
-  int ti;
-  for (ti = 0; ti < 3; ti++) {
-    if (!targets[ti].avail) continue;
-    char img[AFM_PATH_MAX];
-    snprintf(img, sizeof(img), "%s/%s%s.img", dir, targets[ti].name, slot);
-    unsigned long long bytes = 0;
-    if (afm_dump_raw_partition(targets[ti].dev, img, &bytes)) {
-      char sz[32];
-      afm_format_size((off_t) bytes, sz, sizeof(sz));
-      pos += (size_t) snprintf(summary + pos, sizeof(summary) - pos,
-                               "<#66BB6A>• %s%s.img — OK (%s)</#>\n",
-                               targets[ti].name, slot, sz);
-      dumped++;
-    }
-    else {
-      pos += (size_t) snprintf(summary + pos, sizeof(summary) - pos,
-                               "<#EF5350>• %s%s.img — FAILED</#>\n",
-                               targets[ti].name, slot);
-    }
+  if (dumped > 0) {
+    snprintf(summary, sizeof(summary),
+             "<#66BB6A><b>Backed up %d partition(s) with SHA-256 manifest!</b></#>\n\n"
+             "<b>Snapshot Folder:</b>\n%s\n\n"
+             "You can restore this snapshot anytime via <b>1-Tap Snapshot Rollback</b>.",
+             dumped, dir);
+  }
+  else {
+    snprintf(summary, sizeof(summary),
+             "Could not dump boot partitions (storage may be encrypted/read-only or block device access denied).");
   }
 
   ani_audio_play(dumped > 0 ? "done" : "warn");

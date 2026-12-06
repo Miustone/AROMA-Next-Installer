@@ -36,14 +36,14 @@ theme("amoled");
 viewbox(
     "AROMA-Next-Demo",
     "<@center><b>AROMA-Next-Installer (ANI)</b>\n" +
-    "32-Bit ARGB8888 + NEON Engine  •  V26.12-RC5</@>\n\n" +
-    "<b>What's New in V26.12-RC5:</b>\n\n" +
-    "• <b>True 32-Bit ARGB8888 + Dirty-Rects + NEON SIMD</b>\n" +
-    "  Zero 16-bit banding, crisp gradients & true 24-bit PNG screenshots.\n\n" +
-    "• <b>Declarative ani-wizard.json & Live UI/Font Scaling</b>\n" +
-    "  JSON/JSONC wizards alongside 100% backwards-compatible Edify, plus tablet scaling in <b>Appearance</b>.\n\n" +
-    "• <b>Full Touch GUI + Stereo Audio Everywhere</b>\n" +
-    "  Runs natively in Recovery & Magisk/KernelSU/APatch Manager (BOOTMODE=1).\n\n" +
+    "32-Bit ARGB8888 + NEON Engine  •  V26.12-RC6</@>\n\n" +
+    "<b>What's New in V26.12-RC6 (Wave 2):</b>\n\n" +
+    "• <b>Live-Install 5-Phase Timeline, ETA & Dry-Run Mode</b>\n" +
+    "  Real-time phases, live I/O speed, collapsible terminal log & safe Abort.\n\n" +
+    "• <b>Built-In Preflight & Safety Guard + 1-Tap Rollback</b>\n" +
+    "  Pure-C SHA-256 check, battery/space guard, boot/init_boot/dtbo snapshots.\n\n" +
+    "• <b>Gboard Keyboard, Root Module Conflicts & .lang.json (EN/DE)</b>\n" +
+    "  5 slim procedural themes (-47% ZIP size), Action/WebUI badges & TLS+SHA256 downloads.\n\n" +
     "<@center><i>Tap Next to explore every feature step by step.</i></@>",
     "@welcome"
 );
@@ -54,21 +54,33 @@ menubox(
     "Choose the full guided tour or jump straight to a specific feature:",
     "@apps",
     "demo_hub.prop",
-    "Full Guided Showcase",        "Explore Themes, Accents, Slider, Fonts, Controls & Install", "@install",
-    "Open AROMA-Next-Filemanager", "Bootloop-Saver, ZIP Inspector, Quick Reboot & Diagnostics",  "@default",
-    "Changelog (V26.12-RC5)",      "Read the modern AROMA-Next-Installer changelog",              "@update",
-    "Apache 2.0 License",          "View the open-source license & bundled fonts",                "@license"
+    "Full Guided Showcase",            "Explore Themes, Accents, Keyboard, Preflight & Live Install",  "@install",
+    "Wave 2: Preflight + Live Install","Jump directly to Safety Guard, Dry-Run & 5-Phase Live Install", "@confirm",
+    "Open AROMA-Next-Filemanager",     "Modules (WebUI/Action/Conflicts), 1-Tap Rollback & Rescue",    "@default",
+    "Changelog (V26.12-RC6)",          "Read the modern AROMA-Next-Installer changelog",                "@update",
+    "Apache 2.0 License",              "View the open-source license & bundled fonts",                  "@license"
 );
 
 if prop("demo_hub.prop", "selected") == "2" then
-    filemanager();
+    if preflight("Preflight & Safety Guard", "15", "128") == "1" then
+        install(
+            "Wave 2 Live Install",
+            "Demonstrating 5-Phase Timeline, ETA, Collapsible Log & Dry-Run...",
+            "@install",
+            "Wave 2 live install finished cleanly."
+        );
+    endif;
 endif;
 
 if prop("demo_hub.prop", "selected") == "3" then
-    textbox("Changelog", "AROMA-Next-Installer V26.12-RC5 Release Notes", "@update", resread("changelog.txt"));
+    filemanager();
 endif;
 
 if prop("demo_hub.prop", "selected") == "4" then
+    textbox("Changelog", "AROMA-Next-Installer V26.12-RC6 Release Notes", "@update", resread("changelog.txt"));
+endif;
+
+if prop("demo_hub.prop", "selected") == "5" then
     textbox("Open-Source License", "Apache License 2.0 & Font Licenses", "@license", resread("license.txt"));
 endif;
 
@@ -199,12 +211,14 @@ viewbox(
 );
 
 ini_set("text_next", "Next >");
-install(
-    "Demo Installation",
-    "Demonstrating progress bar & live log output...",
-    "@install",
-    "Demo installation completed safely."
-);
+if preflight("Pre-Flash Safety Guard", "15", "128") == "1" then
+    install(
+        "Demo Installation",
+        "Demonstrating 5-Phase Timeline, ETA, Collapsible Log & Dry-Run...",
+        "@install",
+        "Demo installation completed safely."
+    );
+endif;
 
 sound("done");
 ini_set("text_next", "Finish");
