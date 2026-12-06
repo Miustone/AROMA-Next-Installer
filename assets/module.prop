@@ -1,0 +1,6 @@
+id=aroma_next_installer
+name=AROMA-Next-Installer (ANI-Online & Rescue Hub)
+version=V26.12-RC7
+versionCode=261207
+author=Miustone
+description=Universal 64-bit Touch GUI Installer, ANI-Online Module Hub & ANF Rescue Toolkit for Magisk, KernelSU, APatch & Custom Recovery.

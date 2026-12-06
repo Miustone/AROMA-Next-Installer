@@ -205,12 +205,17 @@ aroma_run_config_if_needed() {
     return 0
   fi
 
-  local work="${TMPDIR:-/dev/tmp}/aroma-vk-bin"
-  local prop_dir="${TMPDIR:-/dev/tmp}/aroma"
+  local work_base="${TMPDIR:-/dev/tmp}"
+  if [ -d /data/local/tmp ] && [ -w /data/local/tmp ]; then
+    work_base="/data/local/tmp"
+  fi
+  local work="$work_base/aroma-vk-bin-$$"
+  local prop_dir="$work_base/aroma-props-$$"
   local arch bin_path c candidates
 
   rm -rf "$work" "$prop_dir"
   mkdir -p "$work" "$prop_dir"
+  chcon u:object_r:system_file:s0 "$work" "$prop_dir" 2>/dev/null || true
 
   arch="$(uname -m)"
   case "$arch" in
@@ -226,6 +231,7 @@ aroma_run_config_if_needed() {
     if [ -f "$work/$c" ]; then
       bin_path="$work/$c"
       chmod 755 "$bin_path"
+      chcon u:object_r:system_file:s0 "$bin_path" 2>/dev/null || true
       break
     fi
   done

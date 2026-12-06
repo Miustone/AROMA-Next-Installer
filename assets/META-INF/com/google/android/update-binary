@@ -34,9 +34,16 @@ export BOOTMODE
 
 ARCH="$(uname -m)"
 TMPDIR="/tmp/aroma-next"
-[ "$BOOTMODE" = "true" ] && TMPDIR="/dev/tmp/aroma-next"
+if [ "$BOOTMODE" = "true" ]; then
+  if [ -d /data/local/tmp ] && [ -w /data/local/tmp ]; then
+    TMPDIR="/data/local/tmp/aroma-next-$$"
+  else
+    TMPDIR="/dev/tmp/aroma-next-$$"
+  fi
+fi
 rm -rf "$TMPDIR"
 mkdir -p "$TMPDIR"
+chcon u:object_r:system_file:s0 "$TMPDIR" 2>/dev/null || true
 
 extract_ani_busybox() {
   local bb_candidates c bb_dir="$TMPDIR/ani_bin"
@@ -60,6 +67,7 @@ extract_ani_busybox() {
       mkdir -p "$bb_dir"
       mv -f "$TMPDIR/$c" "$bb_dir/busybox"
       chmod 755 "$bb_dir/busybox"
+      chcon u:object_r:system_file:s0 "$bb_dir/busybox" 2>/dev/null || true
       export ANI_BUSYBOX="$bb_dir/busybox"
       export ANI_BIN_DIR="$bb_dir"
       export PATH="$bb_dir:$PATH"
@@ -91,6 +99,7 @@ extract_aroma_bin() {
     if [ -f "$TMPDIR/$c" ]; then
       BIN_PATH="$TMPDIR/$c"
       chmod 755 "$BIN_PATH"
+      chcon u:object_r:system_file:s0 "$BIN_PATH" 2>/dev/null || true
       break
     fi
   done

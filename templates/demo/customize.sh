@@ -1,9 +1,14 @@
-# AROMA-Next Universal Root-App Bridge (KernelSU / APatch; Magisk runs update-binary directly)
+# AROMA-Next Universal Root-App Launcher Bridge (Magisk v20-v31+ / KernelSU / APatch)
 SKIPUNZIP=1
 
-BRIDGE_TMP="${TMPDIR:-/dev/tmp}/ani-bridge-$$"
+BRIDGE_BASE="/data/local/tmp"
+if [ ! -d "$BRIDGE_BASE" ] || [ ! -w "$BRIDGE_BASE" ]; then
+  BRIDGE_BASE="${TMPDIR:-/dev/tmp}"
+fi
+BRIDGE_TMP="$BRIDGE_BASE/ani-bridge-$$"
 rm -rf "$BRIDGE_TMP"
 mkdir -p "$BRIDGE_TMP"
+chcon u:object_r:system_file:s0 "$BRIDGE_TMP" 2>/dev/null || true
 
 unzip -o "$ZIPFILE" "META-INF/com/google/android/update-binary" -d "$BRIDGE_TMP" >/dev/null 2>&1
 if [ -f "$BRIDGE_TMP/META-INF/com/google/android/update-binary" ]; then
@@ -17,6 +22,12 @@ else
 fi
 
 rm -rf "$BRIDGE_TMP" 2>/dev/null || true
-# Self-clean launcher stub so no empty module remains in KernelSU / APatch
-[ -n "$MODPATH" ] && [ -d "$MODPATH" ] && touch "$MODPATH/remove" 2>/dev/null || true
-[ "$BRIDGE_RC" -eq 0 ] || abort "! AROMA-Next exited with status $BRIDGE_RC"
+[ -n "$MODPATH" ] && rm -rf "$MODPATH" 2>/dev/null || true
+[ -n "$MODID" ] && rm -rf "/data/adb/modules/$MODID" "/data/adb/modules_update/$MODID" 2>/dev/null || true
+[ -n "$TMPDIR" ] && [ "$TMPDIR" != "/" ] && rm -rf "$TMPDIR" 2>/dev/null || true
+
+if [ "$BRIDGE_RC" -ne 0 ]; then
+  abort "! AROMA-Next exited with status $BRIDGE_RC"
+fi
+ui_print "- AROMA-Next session finished cleanly."
+exit 0

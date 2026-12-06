@@ -206,6 +206,7 @@
               <select id="resSelect">
                 <option value="720x1600" selected>Phone Portrait (720×1600 — Crisp &amp; Fast)</option>
                 <option value="1080x2400">Phone FHD+ (1080×2400)</option>
+                <option value="1440x3120">Phone QHD+ (1440×3120 — Max Resolution)</option>
                 <option value="1200x1920">Tablet Portrait (1200×1920)</option>
                 <option value="1600x1000">Tablet Landscape (1600×1000)</option>
               </select>
@@ -401,6 +402,22 @@
     $('btnReboot').onclick = () => bootEngine();
 
     $('btnShot').onclick = () => {
+      try {
+        if (aniMod && aniMod._ani_wasm_save_shot && aniMod._ani_wasm_save_shot() === 1) {
+          const bytes = aniMod.FS.readFile('/tmp/ani_shot.png');
+          const blob = new Blob([bytes], { type: 'image/png' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'aroma-next-sim-' + currentRes + '.png';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          logLine('[ani-wasm] Saved native ' + currentRes + ' PNG (' + (bytes.length / 1024).toFixed(1) + ' KB)');
+          return;
+        }
+      } catch (e) {
+        logLine('[err] Native PNG export failed: ' + e.message);
+      }
       const canvas = $('aniCanvas');
       const a = document.createElement('a');
       a.href = canvas.toDataURL('image/png');

@@ -93,6 +93,35 @@ void ani_wasm_touch(int x, int y, int state) {
   ani_sim_post_touch(x, y, (byte) state);
 }
 
+EMSCRIPTEN_KEEPALIVE
+int ani_wasm_save_shot(void) {
+  if (!g_sdl_fb || g_sdl_w <= 0 || g_sdl_h <= 0) return 0;
+  FILE * fp = fopen("/tmp/ani_shot.png", "wb");
+  if (!fp) return 0;
+  png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+  if (!png) { fclose(fp); return 0; }
+  png_infop info = png_create_info_struct(png);
+  if (!info) { png_destroy_write_struct(&png, NULL); fclose(fp); return 0; }
+  if (setjmp(png_jmpbuf(png))) {
+    png_destroy_write_struct(&png, &info);
+    fclose(fp);
+    return 0;
+  }
+  png_init_io(png, fp);
+  png_set_IHDR(png, info, (png_uint_32) g_sdl_w, (png_uint_32) g_sdl_h, 8,
+               PNG_COLOR_TYPE_RGBA, PNG_INTERLACE_NONE,
+               PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+  png_write_info(png, info);
+  int y;
+  for (y = 0; y < g_sdl_h; y++) {
+    png_write_row(png, (png_const_bytep)(g_sdl_fb + (size_t) y * (size_t) g_sdl_w * 4u));
+  }
+  png_write_end(png, NULL);
+  png_destroy_write_struct(&png, &info);
+  fclose(fp);
+  return 1;
+}
+
 unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
                           unsigned char ** out_map, unsigned char * out_shifts) {
   g_sdl_w = g_sim_req_w;
