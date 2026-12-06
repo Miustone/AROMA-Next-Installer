@@ -28,10 +28,10 @@
 #include "../src/aroma.h"
 
 /* ---- Minimal Host-Test Runtime Stubs for Virtual Framebuffer + Icon Engine ---- */
-static ACONFIG host_cfg;
-static char    host_icon_pack[32] = "auto";
+static AC_CONFIG host_cfg;
+static char      host_icon_pack[32] = "auto";
 
-ACONFIG * acfg(void) { return &host_cfg; }
+AC_CONFIG * acfg(void) { return &host_cfg; }
 const char * ani_settings_get_icon_pack(void) { return host_icon_pack; }
 
 color ag_calculatealpha(color dcl, color scl, byte l) {
