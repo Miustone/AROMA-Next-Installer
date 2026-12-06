@@ -97,8 +97,7 @@ typedef uint64_t          colorpair;
 #ifndef AROMA_BUILD_CN
 #define AROMA_BUILD_CN    "NextGen"
 #endif
-#define AROMA_BUILD_L     "Bandung - Indonesia / Bavaria - Germany"
-#define AROMA_BUILD_A     "Support: Miustone - XDA & Github"
+#define AROMA_BUILD_A     "Miustone - XDA & GitHub"
 #define AROMA_BUILD_URL   "https://github.com/Miustone/AROMA-Next-Installer"
 #define AROMA_COPY        "2013 amarullz | 2026 Miustone"
 

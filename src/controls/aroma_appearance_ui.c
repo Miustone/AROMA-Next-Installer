@@ -58,7 +58,6 @@ void aw_about_dialog(AWINDOWP parent) {
            "<b>%s %s</b>\n"
            "%s\n\n"
            "<b>Build:</b> <#selectbg_g>%s</#> (%s)\n"
-           "<b>Origin:</b> %s\n"
            "<b>Support:</b> %s\n"
            "<u>%s</u>\n\n"
            "<b>Display:</b> %s  •  %dx%d (dp=%d)%s%s\n"
@@ -73,7 +72,6 @@ void aw_about_dialog(AWINDOWP parent) {
            AROMA_COPY,
            AROMA_BUILD,
            AROMA_BUILD_CN,
-           AROMA_BUILD_L,
            AROMA_BUILD_A,
            AROMA_BUILD_URL,
            backend_str, agw(), agh(), agdp(),
@@ -536,7 +534,7 @@ static byte aw_sound_pack_dialog(AWINDOWP parent) {
     const char * title;
     const char * desc;
   } packs[] = {
-    { "ani",    "AROMA-Next Signature", "Original glass-marimba & warm Material You tones" },
+    { "ani",    "AROMA-Next (Default)", "Original glass-marimba & warm Material You tones" },
     { "google", "Google Pixel",         "Crisp Material You Pixel system UI sounds" },
     { "miui",   "MIUI Nature",          "Organic water-drop & marimba MIUI UI sounds" },
     { "razer",  "Razer Gaming",         "Sleek metallic & tactile Razer Phone UI sounds" },
