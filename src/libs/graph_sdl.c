@@ -284,6 +284,25 @@ static void * ag_sdl_loop(void * arg) {
   return NULL;
 }
 
+static void * ag_sdl_headless_timer(void * arg) {
+  (void) arg;
+  /* Wait for startup splash (~2.2s) + Welcome screen render to settle, then snapshot cleanly */
+  usleep(2800000);
+  if (g_sdl_fb && g_sim_headless_path[0]) {
+    pthread_mutex_lock(&g_sdl_lock);
+    int ok = ag_sdl_save_rgba_png(g_sim_headless_path, g_sdl_fb, g_sdl_w, g_sdl_h);
+    pthread_mutex_unlock(&g_sdl_lock);
+    if (ok) {
+      printf("[ani-sim] Saved headless screenshot: %s (%dx%d, frames=%d)\n",
+             g_sim_headless_path, g_sdl_w, g_sdl_h, g_sim_headless_frames);
+      fflush(stdout);
+      _exit(0);
+    }
+    _exit(2);
+  }
+  return NULL;
+}
+
 unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
                           unsigned char ** out_map, unsigned char * out_shifts) {
   g_sdl_w = g_sim_req_w;
@@ -305,6 +324,10 @@ unsigned char ag_sdl_init(int * out_w, int * out_h, int * out_pitch,
 
   if (g_sim_headless_path[0]) {
     g_sdl_running = 1;
+    pthread_t ht;
+    if (pthread_create(&ht, NULL, ag_sdl_headless_timer, NULL) == 0) {
+      pthread_detach(ht);
+    }
     return 1;
   }
 
@@ -338,18 +361,6 @@ void ag_sdl_flush(void) {
   if (!g_sdl_fb) return;
   if (g_sim_headless_path[0]) {
     g_sim_headless_frames++;
-    long long elapsed = ag_sdl_now_ms() - g_sim_start_ms;
-    /* Wait until splash completes and first real interactive UI screen renders */
-    if ((g_sim_headless_frames >= 8 && elapsed >= 1200LL && ag_sdl_is_frame_nonblack(g_sdl_fb, g_sdl_w, g_sdl_h))
-        || elapsed >= 4500LL) {
-      if (ag_sdl_save_rgba_png(g_sim_headless_path, g_sdl_fb, g_sdl_w, g_sdl_h)) {
-        printf("[ani-sim] Saved headless screenshot: %s (%dx%d, frames=%d)\n",
-               g_sim_headless_path, g_sdl_w, g_sdl_h, g_sim_headless_frames);
-        fflush(stdout);
-        _exit(0);
-      }
-      _exit(2);
-    }
     return;
   }
 
